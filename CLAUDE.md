@@ -16,6 +16,320 @@ retomar el contexto en conversaciones futuras (chat, Claude Code, etc.).
   se llamaba, incorrectamente, `deltaT`; se corrigió porque lo que se resta
   son valores de `G`, no de tiempo).
 
+## 2026-12-01 — `software/matlab/funciones/figuras`: las 17 figuras simplificadas
+
+- **Pedido:** «simplificá los gráficos». Elegido: código y aspecto (cada figura ~10–30 líneas, 0–3 ajustes, mismos
+  datos, sin casos especiales) y las 17 quedan, apagadas como antes (solo 6 y 6b activas). 737 → 344 líneas.
+- **Helpers nuevos (`util/`):** `trial_props(style, i)` (Color, LineStyle, Tag, DisplayName), `plot_ccdf(ax, x, style,
+  i, x_min)` (P(X ≥ x), dibuja solo x ≥ x_min, devuelve el handle), `plot_hist` (histograma en escalera),
+  `draw_occupancy` (mapa robots/cm², devuelve las celdas para la escala común). `make_style` sin `panels`,
+  `long_legend`, `legend_location` (la ubicación de la leyenda sigue en `general.legend_location`). Movidos a
+  `_to_delete/`: `util/short_title.m`, `calculos/largest_peaks.m`.
+- **Quitado:** picos mayores (triángulos de la fig. 6, `floor_opts.n_peaks/peak_sep_s`, `drift.t_pk/G_pk`),
+  `G_opts.log_x` / `A.G_log_x` (figs. 5 y 9 siempre log-log), `A.G_floor_counts`; curvas punteadas por pocas muestras,
+  leyendas con valores (los números van a la consola en una línea por ensayo), columna S/C de la fig. 8, γ y
+  `show_all` de 11–12, orden por N y rótulos de valor de la 13, normalizar en 3, 7 y 14, `states`/`min_frames` de la
+  15, paneles por modo (todo `tiledlayout('flow')`).
+- **Ajustes por figura:** 1 `n_bins`, `log_x` (true = clases log, fracción del tiempo) · 2 `normalize` · 3 `n_bins`,
+  `diameter_mm`, `k_inertia` (siempre 3 paneles) · 4 `cell_mm`, `arena_d_mm` · 5 — (solo g ≥ piso de contacto) ·
+  6 — (líneas 'max' y 'manual') · 6b `log_y` · 7 `n_bins` · 8 `cells` (solo cuadros con contacto, color = fracción de
+  todos los cuadros, 3 décadas; % sin contacto en el título) · 9 `normalize` (consola ⟨G_c⟩/⟨G_b⟩) · 10 `normalize`
+  (sin los ensayos sin atasco o sin libre) · 11 `t_type` (recta 1/τ desde el valor más corto) · 12 — · 13
+  `diameter_mm`, `k_inertia` · 14 `min_frames` (consola ρ de Spearman) · 15 `cell_mm`, `arena_d_mm` (columnas
+  total/libre/atasco fijas; un estado sin cuadros queda vacío con «0 %») · 16 `smooth_s` = 30 s (antes el suavizado
+  del atasco, 2,5 s).
+- **Verificado:** parser de Octave 8.4 en los 50 .m; las 17 figuras + clasificación y tiempos corridas en Octave
+  (stubs, incl. histogram2 nuevo) con 16/11, 17/11 13:00 y 16:00, 40 min, con posiciones; renders revisados. Consola:
+  piso 0,335 / 1,055 / 0,045 cuentas (94 % de la varianza de log10 entre ensayos), ⟨G_c⟩/⟨G_b⟩ 1,93 / — / 1,16,
+  ⟨E_rot⟩/⟨E_tr⟩ 2,77 / 1,58 / 1,90. Leyenda agrupada solo por revisión. **No probado en MATLAB.**
+- **Corregido (primera corrida en MATLAB):** «Ningún ensayo coincide. Disponibles:» vacío. `project_root` subía hasta
+  la primera carpeta con `datos/` y se quedaba en `software/matlab/funciones` (tiene la subcarpeta de funciones
+  `datos/`) ⇒ buscaba los VP_ en `funciones/datos/video/trayectorias`. Ahora exige `datos/video` o `datos/presion`.
+  En Octave no apareció porque las pruebas cargan `E_raw` de un .mat (load_trials usa readtable). Revisado
+  load_trials / read_sensor_log / sensor_config / r_feedback_list contra el cargar_datos anterior: misma lógica.
+  `plot_ccdf` devuelve `gobjects(0)` vacío (no `[]`) para `set(...)` sin datos.
+- **Corregido (fig. 8, `histcounts2`: «xedges ... monotonically increasing»):** con `G_opts.floor_counts = 0` el piso
+  era 0 ⇒ `logspace(log10(0), ...)` = NaN. Ahora `apply_contact_floor` usa max(`floor_counts`, 0,005) cuentas:
+  0,005 = resolución de la línea de base (media clase del histograma del piso); por debajo es 0 (con piso 0 los ejes
+  log de las figs. 5/9 llegaban a residuos de 1e-13 µS). Con 0,5 cuentas nada cambia. Fig. 8 vuelve al piso como borde
+  (se probó G_max/10^4 = 0,014 µS: arbitrario, descartado).
+- Figs. 5 y 9: `s.contact_only` = true (por defecto, pedido): P(G ≥ g | contacto), normalizada sobre las muestras con
+  G ≥ piso ⇒ empieza en 1; el % sin contacto va a la consola (fig. 9: por estado). false = P sobre todas las muestras
+  (empieza en la fracción con contacto). Fig. 5 con eje x lineal (cambio del usuario, se respetó). Figs. 8 y 9:
+  `XTick` = 10.^(-15:5) (en paneles chicos MATLAB solo rotulaba 10^0). Fig. 14: piso propio `s.floor_counts` = 0,5 cuentas (con el compartido
+  ≈ 0 la fracción con contacto daba 1). Fig. 6: eje x = rango barrido. Fig. 6b: ylim con margen (el 17/11 16:00, piso
+  constante 0,045, quedaba en el borde).
+
+## 2026-12-01 — `software/matlab`: panel + una función por archivo (`funciones/`)
+
+- **Pedido:** seccionar más los archivos y hacer funciones para pasar parámetros y simplificar acceso y cambios.
+  Elegido por el usuario: los dos archivos en uso (`jamming_figures.m`, `cargar_datos.m`), panel + carpeta de
+  funciones, ajustes como struct con valores por defecto en cada función.
+- **`jamming_figures.m` = panel:** ajustes compartidos como structs (`general`, `saving`, `G_opts`, `dG_opts`,
+  `floor_opts`, `base_opts`, `jam_opts`, `wall_opts`), DATA (llama a las funciones y guarda todo en `A`) y una sección
+  corta por figura: `s = struct(); s.campo = valor; fig_xxx(T, A, s, style);`. Las figuras apagadas quedan como
+  secciones comentadas (como antes). Agrega `funciones/` al path solo (`addpath(genpath(...))`).
+- **`funciones/`** (README con el mapa): `datos/` load_trials (cargar_datos sin cambios de lógica; campos de E en
+  castellano), make_trials (T en inglés + `pos_frame`, `n_layer`), add_positions, read_sensor_log, sensor_config,
+  r_feedback_list/table, trial_mode, trial_labels, project_root · `calculos/` G_floor_windows, apply_baseline,
+  apply_contact_floor, skewness_sweep, max_skewness_window, largest_peaks (quitado después), jam_threshold, wall_robots, classify_jams,
+  classify_states (= estados), state_increments (= incrementos), jam_times · `figuras/` 17 `fig_*.m` con firma común
+  `(T, A, s, style)` · `util/` with_defaults (completa el struct y corta con error si un campo no existe),
+  make_style (colores, leyenda, paneles, `style.save(nombre)`), trial_styles, legend_by_mode, export_figure,
+  set_figure_defaults, short_title.
+- Nombres de ajustes por figura más cortos (p. ej. `V_scale` → `s.scale`, `n_bins_dG` → `s.n_bins`); valores por
+  defecto = los que tenía el script. Ajustes compartidos renombrados (`deltaT_search` → `dG_opts.search`,
+  `baseline` → `base_opts.mode`, `smooth_state` → `jam_opts.smooth_s`, ...). `state` y los tiempos ahora son
+  `A.state` / `A.times` (se recalculan si se corre DATA de nuevo).
+- **`cargar_datos.m`** = envoltorio con la misma interfaz (`figuras.m` sigue andando): delega en load_trials,
+  r_feedback_table, export_figure, trial_styles, legend_by_mode, classify_states, state_increments.
+- `jamming_figures_offset.m` (redundante con la línea de base; no estaba en git) y `atascos.m` (en desuso) →
+  `software/matlab/_to_delete/` (no se pudo borrar; el usuario decide).
+- **Verificado:** parser de Octave 8.4 en los 48 .m; equivalencia con el script anterior en Octave (mismos stubs para
+  ambos, todas las secciones activadas salvo la 8 —histogram2—, datos reales de 16/11, 17/11 13:00 y 16:00, 40 min,
+  con posiciones): 245 objetos de 16 figuras idénticos (x, y, imágenes, textos) y consola idéntica; segunda corrida con
+  ajustes cambiados (escala lineal, energía en un eje, entre atascos, paneles, línea de base por tramos, G bajo el
+  piso en 0, umbral relativo, ΔG normalizado, show_all): 255 objetos idénticos. Fig. 8, leyenda agrupada y
+  load_trials (readtable) solo por revisión. **No probado en MATLAB.**
+
+## 2026-12-01 — `jamming_figures.m`: línea de base (`baseline`) restada de G
+
+- **Pedido:** «agregá el baseline o algo por el estilo» (tras ver que el piso cambia entre ensayos y en escalones al
+  tocar el montaje, no con el tiempo). Antes el offset vivía solo en `jamming_figures_offset.m` (ahora redundante).
+- **Ajustes nuevos** (bloque «Baseline», después del de piso/picos): `baseline` = `'trial'` (por defecto: una constante
+  por ensayo = mediana del piso por minuto de la fig. 6b) | `'segments'` (una constante por tramo entre los tiempos de
+  `baseline_breaks`, en s desde el fin del LED; por defecto `{'20261116_1100', 400}`) | `'none'` (como antes).
+  `baseline_manual = {'parte del código', cuentas; ...}` pisa el automático. Nunca una curva que siga a la señal (se
+  llevaría los cambios lentos de fuerza de los atascos).
+- **DATA:** el cálculo del piso (`drift(i).floor`, cuentas por minuto, moda bajo `floor_cap_counts`) se movió antes del
+  umbral de contacto y sale de `G_measured` crudo; nuevo `drift(i).base` (línea de base por ventana). Se resta
+  `base·K` de `G_measured` y `G_frame_measured` (con `T(i).t`), negativos → 0, NaN queda; T se rearma de E_raw en cada
+  corrida ⇒ nunca se resta dos veces. Después corre el bloque de `G_floor_counts` / `G_below_floor` como antes ⇒ el
+  umbral de contacto queda relativo a la línea de base. Los picos (fig. 6) siguen en su bloque, sobre G corregido.
+  `asym_key` + `baseline`, `{drift.base}`. Consola: línea de base restada por ensayo.
+- **Fig. 6b:** piso medido (antes de restar) + línea de base punteada por ensayo (izq.) y × en la mediana (der.); la
+  línea del umbral de contacto solo con `baseline = 'none'`.
+- **Efecto (9 ensayos desde 30/10, 60 min; % de muestras ≥ 0,5 cuentas):** 30/10 16:00 100 → 77,1 (base 1,26);
+  17/11 13:00 99,3 → 21,6 (1,05); 16/11 46,6 → 42,9 ('trial', 0,325) / 35,7 ('segments', 1,53 hasta 400 s y 0,325);
+  12/11 46,1 → 44,8 (0,185); el resto cambia < 0,5 puntos. Asimetría de ΔG a 2,5 s sin cambios (restar una constante
+  no cambia ΔG salvo el recorte en 0).
+- Verificado: parser de Octave 8.4; bloque DATA completo + fig. 6b corridos en Octave sobre el G real de los 9 ensayos
+  en los 3 modos (stubs: discretize, contains, histcounts, median/var 'omitnan'); dos corridas seguidas dan el mismo G.
+  No probado en MATLAB.
+
+## 2026-11-30 — Piso de G sin contacto: dentro vs entre ensayos (fig. 6b simple); escalones al apretar el botón del LED
+
+- **Pedido:** ver si el piso cambia a lo largo del ensayo o entre ensayos, simple (el usuario borró la 6b del 27/11).
+- **Piso** = moda de G medido (cuentas del ADC, clases de 0,01) por debajo de `floor_cap_counts` = 5 en ventanas de
+  `drift_window_s` = 60 s; NaN si < `floor_min_fraction` = 10 % de la ventana queda bajo el tope (sensor cargado todo el
+  minuto = atasco). Reemplaza al p2 en 30 s (`drift_percentile`, borrado): en atascos con contacto permanente el p2 medía
+  la carga (30/10 16:00 hasta 323 cuentas, 06/11 183). `drift(i).level` → `drift(i).floor` [cuentas]. Mismo criterio que
+  `adc_offset`.
+- **Fig. 6b `G_floor`** (`jamming_figures.m` y `_offset.m`): izq. piso vs t [min], todos los ensayos en un eje (huecos =
+  minutos cargados); der. mediana + barra p10–p90 por ensayo; línea punteada en `G_floor_counts`; `floor_log_y`. Consola:
+  piso, p10–p90, primeros/últimos 5 min, minutos cargados y % de la varianza de log10(piso) entre ensayos. En `_offset.m`
+  el piso sale de `E_raw.G` (antes del offset) y una × marca el offset restado.
+- **Resultados (9 ensayos desde 30/10, 60 min; cuentas):** 30/10 11:00 0,015 · 12:00 0,045 · 14:30 0,005 · 16:00 1,26
+  (42/60 min cargados) · 06/11 0,005 · 12/11 0,19 · 16/11 0,33 (1,7 los primeros 6,5 min) · 17/11 13:00 1,06 · 17/11 16:00
+  0,045. p10–p90 dentro de cada ensayo angosto salvo 16/11. **El 99 % de la varianza de log10(piso) es entre ensayos**
+  (91 % en cuentas lineales).
+- **Registro completo (antes del LED / después de la ventana):** el piso cambia en escalones justo en los pulsos del LED
+  (botón en la protoboard): 30/10 16:00 0,005 → 1,25 en t = 0; 16/11 0,01 → 1,7 en t = 0 (y 1,4 → 0,55 en t ≈ 400 s sin
+  pulso); 17/11 13:00 0,01 → 0,69 con el 1.er pulso (−80 s) y → 1,3 con el 2.º; 30/10 11:00 al revés, 1,48 → 0,01.
+  Al final del registro vuelve a ≈ 0 (30/10 16:00, 16/11). ⇒ no es deriva temporal ni offset fijo de la electrónica:
+  algo cambia al tocar el montaje (hipótesis: cable/cola del FSR o contactos de la protoboard al apretar el botón, o
+  precarga del anillo). Pendiente: prueba sin robots apretando el botón; botón con cable, lejos del sensor.
+- Verificado: parser de Octave 8.4 en los dos; bloque DATA + fig. 6b corridos en Octave sobre el G real de los 9
+  ensayos (= Python). No probado en MATLAB.
+
+## 2026-11-27 — Fig. 6b nueva: G(t) con el nivel sin contacto (deriva) y los picos mayores; marcas en la fig. 6
+
+- **Pedido:** agregar al script los gráficos de G(t) marcando la deriva (los de la entrada de abajo, hechos en Python).
+- **DATA** (`jamming_figures.m` y `_offset.m`): struct `drift` por ensayo: `level` = percentil `drift_percentile` (2) de G
+  medido en ventanas de `drift_window_s` (30 s; la última, parcial, se une a la anterior; `accumarray` + `prctile`),
+  `t` (centro de ventana, desde el fin del LED), `D` (largo del registro), `t_pk`/`G_pk` = los `n_peaks` (3) mayores
+  picos de G separados ≥ `peak_sep_s` (30 s). En `_offset.m` el nivel sale de `E_raw(i).G` (antes de `adc_offset`).
+  Ajustes nuevos en «Drift of G(t)» (compartidos, figs. 6 y 6b).
+- **Fig. 6:** ajuste `mark_peaks_dT = true` → triángulos arriba, color del ensayo, en ΔT = t* y ΔT = D − t* de cada
+  pico (donde sale del barrido y la curva salta) + título explicativo. Con los 3 AL: el triángulo del pico de 143 µS del
+  20 en t* = 19 s cae justo donde su curva baja a −4,5.
+- **Fig. 6b `G_drift_peaks`:** un panel por ensayo (tiledlayout, ejes vinculados, `G_t_log_y`): G (color claro), nivel
+  sin contacto (negro), picos numerados; título con D, rango del nivel en cuentas y «peaks, t* / D − t*». En `_offset.m`
+  dibuja el G medido + línea punteada con el offset restado. Consola: nivel primeros/últimos 5 min, rango, picos y sus ΔT.
+- Valores (Octave = Python): 16/11 nivel 1,30 → 0,27 cuentas (rango 0,22–1,57), picos 103 µS @ 2266 s, 62 @ 2165, 39 @ 834
+  (ΔT 134 / 235 / 1566 s); 17/11 13:00 0,87 → 0,84 (0,21–1,21), 143 @ 19, 133 @ 2078, 86 @ 1721; 17/11 16:00 0,03 → 0,03,
+  tres picos de 18 µS.
+- Verificado: parser de Octave 8.4 en los dos; bloques DATA + figs. 6 y 6b corridos en Octave (qt, con stubs de
+  tiledlayout/nexttile/xline/yline) sobre el G real, render revisado. No probado en MATLAB.
+
+## 2026-11-27 — Asimetría de ΔG vs ΔT (fig. 6): eje log y máximo acotado; deriva de G en los AL de 22/20/21 robots
+
+- **Pedido:** la asimetría no tiende a 0 y da saltos (`random_removing_robots`, 40 min, `deltaT_search = [0.05 12000]`,
+  paso 0,3 s → «max. 2266,25 s»); ¿cambia el sensor durante el ensayo?
+- **Causa (réplica en Python = curva del usuario, mismo máx. 2266,25 s): no es deriva del sensor.** Cada ΔG empareja
+  [0, D − ΔT] con [ΔT, D]; un evento en t* sale del cálculo en ΔT = t* y en ΔT = D − t*. A ΔT largo la asimetría la
+  deciden 1–2 eventos cerca de los bordes del registro:
+  - 16/11 11:00 (22): picos de 103 µS (t = 2264–2268 s) y 62 µS (2162–2167 s). A ΔT = 300 s el 97 % del 3.er momento
+    viene de pares con el punto tardío en 2160–2280 s; con t ≤ 2100 s la meseta desaparece (0,3–0,4 hasta ΔT = 600 s).
+    Saltos en ΔT ≈ 136 y 238 s (= D − t*) y caída en 2266 s (= t*).
+  - 17/11 13:00 (20): G de 10–143 µS (media 30,5) desde 12 s antes del fin del LED hasta t = 26 s (mediana de 5 s
+    > 1 µS): manipulación en la sincronía (2 pulsos de LED a 85,6 s; V del video normal, 1,47 mm/s ⇒ no es atasco).
+    Da la meseta negativa (−4,5 desde ΔT ≈ 20 s); desde t = 31 s ≈ 0 hasta ΔT = 150 s. Picos de 133 µS (2073–2081 s)
+    y 86 µS (1718–1728 s) → saltos en ΔT ≈ 242 / 2075 s y 1720 s. El log dura solo 2319 s tras el LED.
+  - 17/11 16:00 (21): pico máx. 18 µS, muchos parecidos y repartidos ⇒ ≈ 0 en todo ΔT.
+- **Nivel sin contacto (p2 en ventanas de 30 s):** 21: 0,03 cuentas, plano. 20: 0,6 → 1,1 → 0,83 cuentas (offset del
+  front-end de ese día). 22: 1,1–1,6 cuentas desde el LED hasta t ≈ 390 s, después 0,25–0,28 → 0,22 (escalón, no
+  creep). Restar ese nivel cambia las curvas < 0,05 ⇒ la línea de base no explica la asimetría.
+- **`jamming_figures.m` y `jamming_figures_offset.m`:** `deltaT_log` (true por defecto: `n_deltaT` = 400 ΔT
+  log-espaciados sobre la grilla de 0,05 s sin retardos repetidos → 302 valores en 0,05–2400 s, 0,4 s de cálculo; eje x
+  log en la fig. 6; false = barrido lineal con `deltaT_step`, como antes). Barrido cortado en la duración del ensayo más
+  largo; ventanas más largas que un ensayo quedan NaN. `deltaT_max_search` = 15 s: el ΔT de máxima asimetría (figs. 6–7)
+  se busca solo hasta ahí (rótulo «max. x s (ΔT ≤ 15 s)»). Clave de `asym` + `deltaT_log`, `n_deltaT` (cambiar
+  `deltaT_max_search` no recalcula). Con los 3 AL: ΔT* = 0,35 s (media |asim.| 0,85); sin límite daba 2096,8 s
+  (grilla log) / 2266,25 s (lineal).
+- Verificado: parser de Octave 8.4 en los dos; bloque DATA nuevo corrido en Octave sobre el G real de los 3 ensayos
+  (grilla en múltiplos de 0,05 s, NaN solo con ΔT > D, caché reutilizada al cambiar `deltaT_max_search`, modo lineal
+  0,05–15 s = 300 valores). No probado en MATLAB.
+- Pendientes: decidir si excluir 17/11 13:00 t < ~30 s (`exclusions`/`t_start` en la config de FSRScope): también
+  cambia la asimetría a ΔT cortos (ΔT = 1 s: 0,54 → 2,82). A ΔT cortos la asimetría sigue dominada por 2–3 picos por
+  ensayo (17/11 13:00 desde 31 s: 2,82 / −0,80 / 1,13 a 1 / 2,5 / 6 s): estimador poco robusto.
+
+## 2026-11-27 — `jamming_figures.m`: leyendas cortas u ocultas (`legend_mode`)
+
+- Se deshizo la reescritura grande del 27/11 a pedido del usuario: `jamming_figures.m`, `CLAUDE.md` y el informe volvieron
+  al estado anterior. Sobre esa versión, solo este cambio.
+- Ajuste nuevo (General): `legend_mode` = `'short'` (por defecto: solo el nombre del ensayo, sin encabezados por modo; los
+  valores extra van a la consola) | `'full'` (como antes: agrupada por modo + asimetría/σ en fig. 7, u y tiempo en atasco
+  en fig. 9, "no jam"/"jam only" en fig. 10) | `'none'` (sin leyendas). `long_legend` = 'full'.
+- `cargar_datos.m`: `leyenda_por_modo(ax, idioma, agrupar)`; `agrupar = false` → leyenda simple (por defecto true:
+  `figuras.m` sin cambios). Fig. 7 imprime siempre asimetría y σ por consola. `.Legend.Layout` / `.FontSize` solo si hay
+  leyenda (con 'none' no existe).
+- Fig. 1 con `V_scale = 'logx'`: eje y = fracción del tiempo en cada clase (`'Normalization', 'probability'`, clases de
+  igual ancho en log V; antes densidad por década, rótulo «P(log10 V) [fraction of frames per decade]»). Misma forma.
+- Fig. 11 (al estilo de Colantuono et al. fig. 1c, pedido): P(t ≥ τ) log-log; `t_type` = 'slow_episodes' (por defecto,
+  `Tall`: duración de cada episodio lento completo, también los < tau_th = análogo del tiempo entre salidas;
+  línea punteada en tau_th separa frenadas breves / atascos) | 'between_jams' (`Ti`, inicio a inicio). Recta negra
+  P ∝ 1/τ anclada en P(t ≥ tau_th) de todos los ensayos; consola: n, cuántos ≥ tau_th, mediana, máx., γ de la cola.
+  Sin curva exponencial (pedido). `interval_log_x`, `show_all`.
+- Fig. 12 nueva (al final): supervivencia P(T_b ≥ τ) de la duración de los bursts (tramo libre completo entre dos
+  atascos, `Tb`); por ensayo + todos juntos (`show_all_bursts`), `burst_log_x`; consola: n, media, mediana, máx., CV y
+  el tramo libre cortado más largo (`Tb_cut`, cota inferior).
+- Fig. 13 nueva (al final, sección «ONE VALUE PER TRIAL», solo necesita DATA): puntos por ensayo (ordenados por N, de más a menos robots; `connect_points` = línea gris que los une; eje y recortado a los valores, no desde 0) de ⟨E_rot⟩/⟨E_tr⟩
+  (medias sobre todos los cuadros, D = 33 mm, k = 0,5 propios de la sección) y de los robots en la capa de la pared
+  (media de `E_raw(i).conjunto.n_pared`); valor arriba de cada punto; consola con energías y % en la pared.
+- Fig. 14 nueva: G vs robots en la capa de la pared cuadro a cuadro (`E_raw(i).conjunto.n_pared` y `T(i).G_frame`):
+  arriba G media por cantidad (log y), abajo fracción de cuadros con contacto; `min_frames_wall`, `normalize_wall_G`;
+  consola ρ de Spearman por ensayo. Solo DATA.
+- Fig. 15 (la de tiempo en atasco vs V la borró el usuario): mapas de ocupación por ensayo en columnas total / libre /
+  atasco (`occ_states`), robots/cm² promediados sobre los cuadros de cada estado (`state.frames`: correr «Jam / free
+  classification»; posiciones con `E_raw(i).fila_rob`), celdas de `occ_cell_mm` = 5 mm (pocos cuadros en atasco),
+  escala común (p99), estados con < `min_frames_occ` = 300 cuadros quedan vacíos con una nota.
+- Fig. 16 nueva: V(t) (V media del conjunto, media móvil `Vt_smooth_s` = 30 s; hueco de video como corte de la curva);
+  `Vt_panels` (un panel por ensayo, ejes vinculados), `Vt_threshold` (línea punteada en el umbral). Solo DATA.
+- Offset del ADC — **deshecho en `jamming_figures.m` a pedido; queda solo en la copia `software/matlab/jamming_figures_offset.m`**
+  (= jamming_figures.m de ese momento + offset). En la copia (DATA, antes del piso): `adc_offset` = 'baseline' (por defecto: resta a G_measured y G_frame_measured
+  la moda del ADC por debajo de `offset_max_counts` = 5 cuentas, valores negativos → 0, NaN queda) | 'none';
+  `offset_manual` = {'parte del código', cuentas; ...} pisa el automático. Bases (60 min): 0,005–0,05 cuentas en
+  30/10 ×3, 06/11, 17/11 16:00; 0,185 (12/11), 0,325 (16/11), 1,035 (17/11 13:00), 1,265 (30/10 16:00). Contacto
+  ≥ 0,5 cuentas: 17/11 13:00 99 → 22 %, 30/10 16:00 100 → 77 %, el resto cambia < 4 %. Ojo: la idea de usar las
+  muestras con menos CLIP0 no sirve: las filas con CLIP0 = 0 son todas de contacto (10–280 cuentas); en reposo
+  recorta el 71–99 % de las conversiones. `asym_key` incluye `offset_counts`.
+- Corregido: el barrido de asimetría de ΔG (fig. 6) estaba fijo en 0,05–15 s y `asym_key` no incluía `deltaT_search`, así
+  que cambiar el rango no hacía nada. Ahora `asym.dT = deltaT_search(1):deltaT_step:deltaT_search(2)` (`deltaT_step`
+  nuevo, 0,05 s) y la clave incluye los dos (también en jamming_figures_offset.m).
+- Robots en la pared (figs. 13–14, calculado en DATA → `n_wall{i}`, `wall_label`): `wall_criterion` = 'touching'
+  (por defecto: r ≥ r_contacto(θ) − `touch_margin_mm` = 1,5 mm; r_contacto(θ) = moda de r de la primera capa
+  en sectores de 15°, suavizada con los vecinos; usa T(i).x/y y E_raw(i).fila_rob, necesita read_positions) |
+  'layer' (n_pared, r ≥ q99,5(r) − D/2; también si no hay posiciones). Motivo: el anillo de la primera capa
+  cambia ~4 mm con el ángulo (pico de r 73,1–76,6 mm el 16/11, 72,9–77,4 el 17/11 13:00; ancho dentro de un
+  sector ~1,2 mm), así que un umbral global desde el q99,5 (78 mm) contaría solo la cola. Robots tocando con
+  1,5 mm: 11,4 (16/11), 10,7 (30/10 12:00), 11,3 (30/10 16:00 parte 1), 9,9 (17/11 13:00) vs 12,6/12,5/12,1/11,1
+  en la capa.
+- `legend_location` (General) = 'south' (por defecto: leyenda fuera, abajo, hasta 4 columnas; en tiledlayout debajo de
+  todos los paneles) | 'east' | 'inside' (como antes). `cargar_datos.leyenda_por_modo(ax, idioma, agrupar, ubicacion)`
+  + función `ubicar_leyenda`. Fig. 7: con leyenda fuera, una sola (primer panel). Figs. 3 y 14: 'east' explícito
+  solo con 'inside'.
+- `label_date` (General): false = nombres sin fecha ni hora, 'AH · 22 robots' (en todas las leyendas y títulos).
+- Verificado: parser de Octave en los dos archivos. No probado en MATLAB.
+
+## 2026-11-26 — `software/matlab/jamming_analysis.m`: atascos por velocidad media, piso de ruido de G, comparaciones
+
+- **Pedido:** revisar las comparaciones, la correlación video–presión, atascos/libres con umbral, supervivencia
+  (duraciones, tiempo entre atascos, tramos libres), mapas de concentración, histograma 2D / superficie 3D de V vs G;
+  script MATLAB + informe explicado. Informe: Doc Claude «Atascos y presión: comparación de los ensayos del 30/10 al
+  17/11» (artifact 052283f6…; sus figuras son la réplica en Python del mismo cálculo).
+- **`jamming_analysis.m`** (nuevo, 939 líneas; inglés, mismo esquema que `jamming_figures.m`: TRIALS AND SHARED
+  SETTINGS → DATA → una sección por figura con sus ajustes). `trial_sets` (all_22 por defecto, random_22,
+  counterclockwise_22, all_since_oct30, random_removing_robots, september) + bloque Comparisons. Salida
+  `informes/figuras/jamming_analysis/<fig>__<códigos>.png` + `jam_summary__<códigos>.csv` (una fila por ensayo, los dos
+  criterios).
+- Figuras: 1 time_series, 2 jam_timeline, 3 jams_per_trial, 4 jam_durations (P(T_c ≥ τ), γ MLE), 5 time_between_jams,
+  6 free_stretches (exponencial + CV con `std(x, 1)`), 7 sensitivity (ventana 1–30 s, umbral 0,20–0,50 mm/s),
+  8 along_the_trial (bloques de 5 min), 9 VG_correlation (Spearman + 1000 corrimientos circulares ≥ 5 min + retardo),
+  10 around_jams (G/⟨G⟩_libre alrededor del inicio y del fin), 11 hist2d_V_G (histogram2 'tile' + columna NC + mediana),
+  12 surface3d_V_G (surfc, log10(cuadros + 1)), 13 P_jam_given_G; sección Positions (lee los `_robots.csv`) →
+  14 occupancy_free_vs_jam, 15 radial_density, 16 G_vs_video_quantities, 17 contact_number (Z: pares a < 35 mm),
+  18 sensor_position (solo cuadros libres).
+- **Atasco = umbral sobre la velocidad media (pedido):** V̄ = movmean centrada de 10 s (SamplePoints t); atasco si
+  V̄ < 0,35 mm/s durante ≥ τ_th = 5 s (`mean_type = 'centred'`; `'stretch'` = unión de ventanas de `mean_window` con
+  media < u). Al lado siempre el criterio de 1 s (`compare_window`, = `jamming_figures.m`). Motivo: con 1 s V oscila
+  alrededor del umbral y parte los atascos largos (30/10 11:00: 18 de 5–8 s → 5, el más largo de 100 s; 12/11: 36 → 9,
+  el más largo de 505 s); el % de tiempo casi no cambia. Validado con G: cociente atasco/libre mayor con 10 s en 6/7
+  (excepción 30/10 12:00, 6,6 vs 7,4). 30/10 16:00: atascado desde el min 18,3; el hueco del video (min 47,8) lo parte
+  en dos tramos cortados ⇒ no entra como atasco completo (`include_edges = false`).
+- **Límite de resolución de G (pedido):** `G_floor_method = 'noise'`: piso = max(0,5; moda + 3σ_izq) cuentas (moda del
+  histograma 0–5 cuentas en pasos de 0,01; σ con los valores bajo la moda); G < piso → 0 (sin contacto), por encima sin
+  restar offset. Piso 0,5 cuentas (0,21 µS) en 7 ensayos; 1,61 (30/10 16:00) y 1,53 (17/11 13:00), offset ~1,0–1,3
+  cuentas (con 0,5 fijo el 17/11 13:00 daba contacto el 99 % del tiempo; con 'noise', 22 %). `'fixed'` = 0,5 siempre.
+- `cargar_datos.m`: campo nuevo `E.fila_rob` (fila de `E.conjunto` de cada posición, `ismember(T.frame, C.frame)`) para
+  separar las posiciones por estado. `jamming_figures.m` y `figuras.m` sin cambios.
+- **Resultados (all_22, 60 min, 10 s; orden 30/10 11:00, 30/10 16:00, 06/11, 30/10 12:00, 30/10 14:30, 12/11, 16/11):**
+  ρ(V, G) −0,19 / −0,60 / +0,09 / −0,19 / −0,31 / −0,53 / −0,19, p ≤ 0,018 salvo 06/11 (0,16); 17/11 con 21 y 20 robots
+  −0,02 y +0,08 (n.s., sin atascos). G atasco/libre ×17 / ×134 / ×0,36 / ×6,6 / ×22 / ×21 / ×4,3. |Retardo| del mínimo
+  de ρ ≤ 2 s en 4 ensayos (sincronía por LED OK); 16/11 −10 s. Tiempo en atasco 4,9 / 69,4 / 3,2 / 0,9 / 0,1 / 18,4 /
+  4,8 %. γ = 1,66 ± 0,29 (n = 5), 2,56 ± 0,64, 2,30 ± 0,75, 1,65 ± 0,22, 1,94 ± 0,31 (30/10 11:00, 06/11, 30/10 12:00,
+  12/11, 16/11); con 1 s 7,94 / 2,58 / 3,13 / 2,12 / 2,89 ⇒ γ no robusto (1–9 atascos por ensayo). En atasco la capa
+  de la pared pierde ~1 robot (12,3 → 11,1) y Z sube de 2,69–2,78 hasta 3,11. Sensor local: ΔP(contacto) máximo a
+  270–285° en 3 de los 4 ensayos del 30/10 (12/11 245° y 290°, 06/11 355°, 16/11 20°: inconsistente entre días).
+- Informe anterior (`Claude outputs/informe_ensayos_oct_nov.pdf`) medía la duración como t_fin − t_inicio (1 cuadro
+  menos) ⇒ 10–20 % menos atascos cerca de τ_th; V̄, Ḡ y p99 de G coinciden.
+- **Verificación:** réplica independiente en Python; bloque DATA (piso, clasificación, G por estado) corrido en Octave
+  8.4 sobre 4 ensayos = Python exacto (12/11: 18,39 % en 9 atascos, el más largo de 504,8 s); parser de Octave OK.
+  **No probado en MATLAB.**
+- Pendientes: marcar el ángulo del sensor en el video; 06/11 min 1–5 (pico de G antes del atasco); oscilación de 6,6 s
+  en el atasco del 30/10 11:00; γ juntando atascos por condición + bootstrap.
+
+## 2026-11-26 — Verificación del recorte del video 06/11 16:00 respecto del LED
+
+- **LED en el video original** (`VR_20261106_1600_22AH_60.MP4`, 11 930 cuadros, 4K): LED de sincronía en la protoboard
+  (recorte x 1800–2350, y 60–460 px; píxel (1995, 402) en 4K); prendido en los cuadros **28–42** (15 cuadros = 5,0 s a
+  2,997 cuadros/s = pulso de 101 filas del R_). Mano apretando el botón en el cuadro 27.
+- **VC_ = VR_ desde el cuadro 43** (primer cuadro con el LED apagado) hasta el final: 11 930 − 11 887 = 43 y correlación
+  cuadro a cuadro (VC k ↔ VR 43+k, MAD 3–5 contra ≥ 14 en los vecinos; recorte 1:1 en (1670, 860)). Error ≤ 1 cuadro (0,33 s).
+- Base de tiempo: residuo mtime − creation_time − cuadros/f_r = −0,64 s (controles −1,0…+0,3) ⇒ 2,997 cuadros/s confirmado.
+- Registro: un solo pulso (596,7–601,7 s del reloj del log), 64,7 min después; la cámara siguió ~1,4 min más.
+- Conclusión: la sincronía es correcta; el pico de G antes del frenado (min 1,3–3,7 vs 3,7–5,1) no es un desfase.
+- Imágenes en `datos/video/verificacion/led_20261106/` (cuadros, mapa de cambios, hoja de la protoboard, evento min 0–6).
+
+## 2026-11-26 — `jamming_figures.m`: escalas de los ejes según el rango de cada variable
+
+- **Criterio (pedido del usuario):** eje log solo si la variable abarca varias décadas o la información está en una cola;
+  si el eje x es log, la densidad va por década (no pdf por mm/s, que infla los picos de V baja: ×18 en vez de ×2 para el
+  pico de atasco del 30/10 16:00). Cada figura tiene un comentario de una línea con el porqué de su escala.
+- Fig. 1 (P(V)): ajuste `V_scale` = `'linear'` (por defecto, antes era log y) | `'logy'` | `'logx'` (clases log,
+  `histcounts / N ./ diff(log10(edges))` dibujado con `histogram('BinEdges', ..., 'BinCounts', ...)`, eje
+  «P(log10 V) [fracción de cuadros por década]»); línea punteada en el umbral `u_thr(1)`; archivo `V_distribution_<V_scale>`.
+- Figs. 5 y 9 (P(G ≥ g)): ajuste compartido `G_log_x = true` (eje g log; antes lineal). En la 9 los G = 0 se sacan solo
+  del dibujo (P sigue sobre todas las muestras), después de decidir trazo/leyenda con la cantidad total de muestras.
+- Fig. 11 (P(T_c ≥ τ)): **corregido** el eje x, que era lineal aunque la figura dice log-log y la recta τ⁻¹ solo es
+  recta en log-log.
+- Sin cambios (solo comentario): 2 (log y, cola), 3 (clases log + 'probability' = densidad por década, ya correcto),
+  7 (ΔG con signo: x lineal, y log), 8 (G log, color log), 10 (Q-Q lineal desde 0, como el paper), 12 (semilog y).
+- Conjunto nuevo `trial_sets.all_22` (los 7 ensayos con 22 robots) y bloque comentado «Comparisons» después de General:
+  una línea por comparación del informe (`trial_set` + `duration_min`: all_22 60, random_22 60, counterclockwise_22 60,
+  random_removing_robots 40); descomentar una sola, pisa los valores de arriba. Sugerencia `V_scale = 'logx'` en 1 y 3.
+- No probado en MATLAB (sin MATLAB/Octave en el entorno). Copia del archivo previo fuera del repo (scratch de la sesión).
+
 ## 2026-11-24 — `figuras_seleccion.m` → `software/matlab/jamming_figures.m` (inglés, conjuntos, ajustes por figura)
 
 - Renombrado (mv, sin copia vieja) y reescrito **todo en inglés**: variables, comentarios, consola y textos de las figuras

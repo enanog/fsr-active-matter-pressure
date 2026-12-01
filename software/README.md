@@ -9,13 +9,13 @@ software/
 ├── fsrscope/        App: presión con video sincronizado (calibración, recorte, exclusiones → datos/presion/config/)
 ├── comun/           biblioteca de FSRScope y herramientas (paths, log_io, signal, stats, cortes, video, robots…)
 ├── herramientas/    línea de comandos: medir_corte, procesar_lote, reexportar, recortar_sesion, verificar_*
-├── matlab_figuras/  figuras de comparación: figuras.m (una sección por figura) + cargar_datos.m
+├── matlab/          figuras: jamming_figures.m (panel) + funciones/ (una función por archivo)
 ├── empaquetado/     construcción de los .exe (PyInstaller)
 └── requirements.txt
 ```
 
 Dependencias (sin ciclos): `vidfetch` es autónoma; `fsrscope` depende de `comun`; `herramientas` usa
-`comun` y `vidfetch.core`. `matlab_figuras` no usa Python: lee `VP_*_robots.csv`, `R_*.csv`,
+`comun` y `vidfetch.core`. `matlab` no usa Python: lee `VP_*_conjunto.csv`, `VP_*_robots.csv`, `R_*.csv`,
 `datos/presion/calibracion.csv`, `datos/presion/config/<código>.json` (si existe) y `datos/video/cortes.json`.
 
 ## Instalar y correr desde Python
@@ -30,9 +30,12 @@ python software/fsrscope/app.py [código]
 
 ## Figuras (MATLAB)
 
-Abrir `software/matlab_figuras/figuras.m` (R2020b+, Statistics and Machine Learning Toolbox), elegir los
-ensayos y opciones en *Ajustes* y correr: F5 = todas, Ctrl+Enter = una sección. `guardar = true` exporta a
-`informes/figuras/matlab_figuras/`.
+Abrir `software/matlab/jamming_figures.m` (R2020b+, Statistics and Machine Learning Toolbox): es un panel con
+los ajustes compartidos, DATA y una sección corta por figura que llama a su función de `funciones/figuras`
+(`fig_xxx(T, A, s, style)`; los ajustes de cada figura van en el struct `s`, lo que falta toma el valor por defecto
+de la función). F5 = todas, Ctrl+Enter = una sección; una sección comentada = figura apagada. `saving.on = true`
+exporta a `informes/figuras/matlab_figuras/` (o la carpeta elegida). Mapa de funciones: `software/matlab/funciones/
+README.md`. `figuras.m` (versión anterior) sigue andando a través de `cargar_datos.m`.
 
 ## Ejecutables (.exe)
 

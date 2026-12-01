@@ -1,0 +1,2 @@
+Revisar piso de presión (Tener en cuenta los datos de por debajo de 0,5 cuenta ADC)
+Ver Corrimiento del piso para solucionar.
