@@ -16,6 +16,81 @@ retomar el contexto en conversaciones futuras (chat, Claude Code, etc.).
   se llamaba, incorrectamente, `deltaT`; se corrigió porque lo que se resta
   son valores de `G`, no de tiempo).
 
+## 2026-12-01 — `jamming_figures_adc.m`: panel con todos los cálculos en cuentas del ADC
+
+- **Pedido:** otro archivo con todo calculado sobre el ADC (lo que el firmware manda bien) y G recién al final con
+  la R_FEEDBACK. `jamming_figures.m` sin cambios de cálculo. (Nota: en MATLAB G ya era ADC × K de `calibracion.csv`;
+  la columna G del firmware solo se lee para `R_firmware`.)
+- **`jamming_figures_adc.m`** = copia del panel del usuario (mismas secciones comentadas y `dG_opts`). DATA: borra
+  `T.G*` → `G_floor_windows` (T.adc) → `adc_baseline` (`T.counts`, `T.counts_frame` = ADC − base) →
+  `adc_contact_floor` (`A.C_floor` [cuentas], igual para todos los ensayos) → `adc_skewness_sweep` (= skewness_sweep
+  sobre counts; adimensional) → jam_threshold, wall_robots → `adc_to_G` (`T.G = counts·K`, `T.G_measured = adc·K`,
+  `A.G_floor = C_floor·K`, `A.has_G`, `A.G_max`). Figuras sin cambios (G en µS). `G_opts` → `contact_opts`.
+  `asym_key` con 'adc' (no se mezcla con la caché del otro panel).
+- **Carga:** `load_trials` agrega `adc_cuadro` (ADC en la muestra más cercana a cada cuadro, mismo índice que
+  `G_cuadro`) → `T.adc_frame`. Los dos paneles releen si `E_raw` no tiene `adc_cuadro`.
+- Resultado esperado = `jamming_figures.m` con los mismos ajustes (todo es lineal en K). Verificado solo por revisión
+  (sin Octave/MATLAB). **No probado en MATLAB.**
+
+## 2026-12-01 — Piso sin contacto calculado desde el ADC; línea de base apagada
+
+- **Línea de base:** `base_opts.mode = 'trial'` → `'none'` (pedido: sacarla). `apply_baseline` resta 0 y no imprime;
+  la función queda. Efecto: G de las figuras = medido; `G_opts.floor_counts` (0 → 0,005 cuentas) y el `s.floor_counts`
+  de la fig. 14 pasan a ser umbrales absolutos (en ensayos con piso ~1 cuenta lo sin contacto entra como contacto).
+  Figs. 17/18: base = 0 (la × no se ve en log).
+- **Piso desde el ADC (pedido: todo sale del ADC y recién después se pasa a G):** `load_trials.read_sensor` devuelve
+  `A = interp1(t, adc, tu)` (recorte + máscara de FSRScope aplicados sobre el ADC) y `G = A·K` al final. Campo nuevo
+  `E.adc` → `T(i).adc` (make_trials). `G_floor_windows` usa `T(i).adc` (antes `G_measured / K`). Numéricamente igual
+  (G/K = ADC interpolado salvo redondeo ~1e-16), pero el cálculo ya no pasa por K. DATA relee los ensayos si `E_raw`
+  no tiene `adc`. Panel del usuario conservado (secciones comentadas, `dG_opts`, `%close all`).
+- Verificado solo por revisión (sin Octave/MATLAB en el entorno). **No probado en MATLAB.**
+
+## 2026-12-01 — `jamming_figures.m`: figuras acopladas en un grupo y fig. 18 (deriva del piso por ensayo)
+
+- **Pedido:** todas las figuras en pestañas del mismo grupo (unas salían acopladas y otras como ventanas sueltas) y
+  un gráfico de la deriva del piso de cada ensayo.
+- **Causa de la mezcla:** las figuras con `'Position'` en `figure(...)` abrían como ventana suelta; las demás, acopladas.
+  `util/new_figure(name, size_cm)` reemplaza los 17 `figure(...)`: crea la figura y fija el tamaño solo si no está
+  acoplada. `general.docked = true` (nuevo) → `set_figure_defaults(docked)` pone `defaultFigureWindowStyle =
+  'docked'` ('normal' con false). Al guardar con figuras acopladas, la imagen toma el tamaño de la pestaña.
+- **`style.save` (todas las figuras terminan ahí):** `drawnow` antes de exportar, también con `saving.on = false`, por
+  los avisos «Could not find node in node tree» de R2025a+ al armar muchas figuras seguidas.
+- **Fig. 18 `fig_G_drift`:** un panel por ensayo (`tiledlayout('flow')`, eje x vinculado): piso por ventana de
+  `floor_opts.window_s` (puntos; huecos = ventanas cargadas) y línea de base restada (punteada); título con fecha y
+  hora. Ajustes `units` ('counts' | 'uS' = ×K), `log_y`, `same_y`. Consola: piso primeros / últimos 5 min, rango,
+  ventanas sin piso. Sale de `A.drift` (antes de la línea de base; no se recalcula: T ya tiene la base restada).
+- Panel local del usuario conservado (t_start_s = 30, line_per_mode, legend_mode 'full', label_date, all_22).
+- Verificado: parser de Octave. No probado en MATLAB.
+
+## 2026-12-01 — `jamming_figures.m`: `general.t_start_s` (activación de los robots = t = 0)
+
+- **Pedido:** un `t_start` fijado a mano, igual para todos los ensayos, medido desde el fin del LED: activación de los
+  robots; todos los gráficos arrancan ahí con t = 0.
+- **Panel:** `general.t_start_s` (por defecto 0 = como antes). `duration_min` pasa a contar desde `t_start`. Entra en
+  `request` (relee los ensayos al cambiarlo) y en `asym_key`.
+- **`load_trials(filters, duration_s, read_robots, t_start_s)`:** video: se queda con `t_video ∈ [t_start,
+  t_start + duración]` y resta `t_start` (`cut_video`, a `_conjunto` y `_robots`); sensor: `desfase = fin del LED
+  (o offset manual del JSON) + t_start` ⇒ `ts - offset`, `G_cuadro` y la línea de base quedan en el eje nuevo. Campo
+  nuevo `t_inicio` → `T(i).t_start` (make_trials). `an.t_start / t_end / exclusions` del JSON siguen en s del sensor.
+  `cargar_datos.m` (3 argumentos) sigue igual (t_start = 0).
+- **Corregido (1.ª corrida en MATLAB):** `make_style` valida `general` con `with_defaults` y cortaba con «unknown
+  setting(s) t_start_s» ⇒ `t_start_s` agregado a sus valores por defecto (0).
+- **`apply_baseline`:** `breaks` siguen en s desde el LED (no cambian si se mueve `t_start`); se les resta
+  `T(i).t_start`; los ≤ 0 se ignoran con aviso en consola.
+- **Ejes:** `time_axis_label` (util) → «t after activation (X s after the LED) [min]» en figs. 16 y 17 si t_start > 0.
+- **Piso de 20261116_1100 (por qué el break en 400 s):** piso sin contacto ≈ 1,4–1,8 cuentas de 0 a ~400 s, cae a
+  ≈ 0,55 en 400–410 s (durante un evento de carga fuerte) y a ≈ 0,33 en ~497 s (escalón limpio). Un solo pulso de LED
+  (52,9–57,9 s del sensor) ⇒ los escalones no son el botón. Con `{.., 400}` el tramo 400–497 s queda con ~0,2 cuentas
+  sin restar; candidato `[400 497]`. `breaks` solo actúa con `base_opts.mode = 'segments'` (el panel está en 'trial').
+- **Fig. 17 con `all_22`:** con `label_date = false` los 7 ensayos se llaman «AH · 22 robots» / «AL · 22 robots» ⇒
+  las marcas del panel derecho (sin leyenda) eran indistinguibles. Ahora usan `trial_labels(code)` («30/10 11:00 ·
+  AH»); igual en la fig. 13 (`fig_energy_wall_per_trial`). Datos (60 min, ventanas de 60 s): 30/10 14:30 y 06/11 16:00
+  con piso = 0,005 cuentas (resolución de los bins de 0,01; el ADC promediado tiene pasos de ~0,002) ⇒ línea plana y
+  barra p10–p90 de alto 0; 30/10 16:00 con piso solo en 18 de 60 ventanas (cargado el resto, piso ≈ 1,26).
+- **Verificado:** parser de Octave en todos los .m; `G_floor_windows` + `apply_baseline` con un ensayo sintético
+  (t_start = 100 s, escalón en 400 s del LED, breaks [30 400]) ⇒ residuo 0 a ambos lados y aviso del break ignorado.
+  `load_trials` solo por revisión (readtable no está en Octave). **No probado en MATLAB.**
+
 ## 2026-12-01 — `software/matlab/funciones/figuras`: las 17 figuras simplificadas
 
 - **Pedido:** «simplificá los gráficos». Elegido: código y aspecto (cada figura ~10–30 líneas, 0–3 ajustes, mismos

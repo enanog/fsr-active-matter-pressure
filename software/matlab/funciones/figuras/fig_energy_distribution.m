@@ -12,7 +12,7 @@ function fig_energy_distribution(T, ~, s, style)
     all_E = vertcat(E{:});  all_E = all_E(all_E > 0);
     edges = logspace(log10(prctile(all_E, 0.1)), log10(prctile(all_E, 99.9)), s.n_bins + 1);
     names = {'translation', 'rotation', 'total'};
-    figure('Name', 'Kinetic energy distribution', 'Position', [2 2 17 18]);
+    new_figure('Kinetic energy distribution', [17 18]);
     tl = tiledlayout(3, 1, 'TileSpacing', 'compact');
     for p = 1:3
         ax = nexttile(tl);  hold on;  title(names{p});

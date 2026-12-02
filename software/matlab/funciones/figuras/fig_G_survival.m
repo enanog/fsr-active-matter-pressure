@@ -3,7 +3,7 @@ function fig_G_survival(T, A, s, style)
 % Settings: contact_only = true   true = P(G ≥ g | contact): P over the samples with contact (starts at 1); false = P
 %                                 over every sample (starts at the fraction with contact). Console: % without contact.
     s = with_defaults(s, struct('contact_only', true), 'fig_G_survival');
-    figure('Name', 'Survival function of G');  ax = gca;  hold on
+    new_figure('Survival function of G');  ax = gca;  hold on
     for i = find(A.has_G)
         g = T(i).G(isfinite(T(i).G));  c = g >= A.G_floor(i);
         fprintf('%s: %.1f %% of the samples without contact (G < %.2g µS)\n', style.codes{i}, 100 * mean(~c), A.G_floor(i));

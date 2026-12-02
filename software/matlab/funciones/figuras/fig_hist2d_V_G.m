@@ -8,7 +8,7 @@ function fig_hist2d_V_G(T, A, s, style)
     if A.G_max <= min(A.G_floor(idx)), warning('fig_hist2d_V_G: no G above the floor, figure skipped'); return; end
     eG = logspace(log10(min(A.G_floor(idx))), log10(A.G_max), s.cells(1) + 1);
     eV = linspace(0, max(vertcat(T.V)), s.cells(2) + 1);
-    figure('Name', '2D histogram V vs G', 'Position', [2 2 17 11]);
+    new_figure('2D histogram V vs G', [17 11]);
     tl = tiledlayout('flow', 'TileSpacing', 'compact');
     top = 0;
     for i = idx

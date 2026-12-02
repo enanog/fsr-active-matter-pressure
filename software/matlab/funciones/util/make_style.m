@@ -3,13 +3,13 @@ function style = make_style(T, general, saving)
 %   style.codes, style.labels     trial codes (files, console) and names (legends, titles)
 %   style.colors, lines, markers  one colour per trial in the family of its mode (trial_styles)
 %   style.legend(ax)              legend of a plot with trials (general.legend_mode)
-%   style.save(name)              saves the current figure as <folder>/<name>__<codes>.<format>; does nothing when
-%                                 saving.on is false
+%   style.save(name)              last call of every figure: lets MATLAB draw it (drawnow) and saves it as
+%                                 <folder>/<name>__<codes>.<format> when saving.on is true
 % general: line_per_mode, legend_mode ('full' = grouped by mode | 'short' | 'none'), legend_location ('south' |
 %          'east' | 'inside')
 % saving:  on, folder ('' = informes/figuras/matlab_figuras, relative to the project, absolute, or 'ask' = dialog),
 %          formats ({'.png', ...}), resolution [dpi]
-    general = with_defaults(general, struct('duration_min', 60, 'read_positions', false, 'line_per_mode', false, ...
+    general = with_defaults(general, struct('duration_min', 60, 't_start_s', 0, 'docked', true, 'read_positions', false, 'line_per_mode', false, ...
         'legend_mode', 'short', 'legend_location', 'south', 'label_date', false), 'make_style (general)');
     saving = with_defaults(saving, struct('on', false, 'folder', '', 'formats', {{'.png'}}, 'resolution', 300), ...
                            'make_style (saving)');
@@ -27,7 +27,9 @@ end
 
 function save = make_saver(T, saving)
     % Output folder: default, relative to the project root, absolute, or chosen in a dialog
-    save = @(name) [];
+    % drawnow at the end of each figure: R2025a+ warns "Could not find node in node tree" (and may leave plots
+    % unfinished) when many figures are built in a row without letting the renderer catch up
+    save = @(name) finish_figure(name, '', '', saving);
     if ~saving.on, return; end
     folder = strtrim(char(saving.folder));
     if isempty(folder)
@@ -45,5 +47,10 @@ function save = make_saver(T, saving)
     codes = {T.code};
     suffix = ['__' strjoin(codes, '-')];
     if numel(suffix) > 112, suffix = sprintf('__%dtrials_%s_to_%s', numel(T), codes{1}, codes{end}); end
-    save = @(name) export_figure(gcf, fullfile(out_dir, [name suffix]), saving.formats, saving.resolution);
+    save = @(name) finish_figure(name, out_dir, suffix, saving);
+end
+
+function finish_figure(name, out_dir, suffix, saving)
+    drawnow;
+    if ~isempty(out_dir), export_figure(gcf, fullfile(out_dir, [name suffix]), saving.formats, saving.resolution); end
 end

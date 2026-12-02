@@ -4,13 +4,13 @@ function fig_dG_histogram(T, A, s, style)
 % Settings: n_bins = 60
     s = with_defaults(s, struct('n_bins', 60), 'fig_dG_histogram');
     windows = [A.dT_max, A.dG.manual];  idx = find(A.has_G);
-    figure('Name', 'Histogram of Delta G', 'Position', [2 2 17 14]);
+    stride = 'grid';  if isfield(A.dG, 'stride'), stride = A.dG.stride; end   % same default as skewness_sweep
+    new_figure('Histogram of Delta G', [17 14]);
     tl = tiledlayout(2, 1, 'TileSpacing', 'compact');
     for p = 1:2
         D = cell(1, numel(T));
         for i = idx
-            L = max(round(windows(p) / T(i).step), 1);
-            D{i} = rmmissing(T(i).G(L + 1:end) - T(i).G(1:end - L));
+            D{i} = delta_G(T(i).G, windows(p) / T(i).step, stride);   % same increments as figure 6
             fprintf('ΔT = %.2f s, %s: skewness %.2f, σ = %.3g µS\n', windows(p), style.codes{i}, skewness(D{i}, 0), std(D{i}));
         end
         lim = prctile(abs(vertcat(D{idx})), 99.9);

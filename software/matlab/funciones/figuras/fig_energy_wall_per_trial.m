@@ -9,14 +9,14 @@ function fig_energy_wall_per_trial(T, A, s, style)
         wall(i) = mean(A.n_wall{i}, 'omitnan');
         fprintf('%s: <E_rot> / <E_tr> = %.2f, %s %.1f\n', style.codes{i}, ratio(i), A.wall_label, wall(i));
     end
-    figure('Name', 'Energy ratio and robots at the wall', 'Position', [2 2 17 14]);
+    new_figure('Energy ratio and robots at the wall', [17 14]);
     tl = tiledlayout(2, 1, 'TileSpacing', 'compact');
     values = {ratio, wall};  names = {'\langle E_{rot} \rangle / \langle E_{tr} \rangle', A.wall_label};
     for p = 1:2
         ax = nexttile(tl);  hold on
         for i = 1:n, plot(ax, i, values{p}(i), style.markers{i}, 'MarkerSize', 8, 'MarkerFaceColor', style.colors(i, :), 'Color', style.colors(i, :)); end
         ylabel(ax, names{p});  xlim(ax, [0.5 n + 0.5]);
-        set(ax, 'XTick', 1:n, 'XTickLabel', style.labels, 'TickLabelInterpreter', 'none', 'XTickLabelRotation', 30);
+        set(ax, 'XTick', 1:n, 'XTickLabel', trial_labels(style.codes), 'TickLabelInterpreter', 'none', 'XTickLabelRotation', 30);
     end
     style.save('energy_ratio_wall_per_trial');
 end

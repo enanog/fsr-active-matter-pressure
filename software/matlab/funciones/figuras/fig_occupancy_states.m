@@ -6,7 +6,7 @@ function fig_occupancy_states(T, A, s, style)
     s = with_defaults(s, struct('cell_mm', 5, 'arena_d_mm', 185), 'fig_occupancy_states');
     if ~isfield(A, 'state'), error('Run the section "Jam / free classification" before this figure.'); end
     idx = find(~arrayfun(@(e) isempty(e.x), T));  names = {'total', 'free', 'jam'};
-    figure('Name', 'Occupancy: total, free, jam', 'Position', [2 2 17 min(4 * numel(idx) + 2, 28)]);
+    new_figure('Occupancy: total, free, jam', [17 min(4 * numel(idx) + 2, 28)]);
     tiledlayout(numel(idx), 3, 'TileSpacing', 'tight');
     values = [];
     for i = idx

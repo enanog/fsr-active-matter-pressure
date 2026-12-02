@@ -6,7 +6,7 @@ function fig_G_vs_wall(T, A, s, style)
 % Settings: min_frames = 50     numbers of robots at the wall seen in fewer frames are not drawn
 %           floor_counts = 0.5  contact floor of the bottom panel [ADC counts above the baseline]
     s = with_defaults(s, struct('min_frames', 50, 'floor_counts', 0.5), 'fig_G_vs_wall');
-    figure('Name', 'G vs robots at the wall', 'Position', [2 2 17 14]);
+    new_figure('G vs robots at the wall', [17 14]);
     tl = tiledlayout(2, 1, 'TileSpacing', 'compact');
     ax = [nexttile(tl), nexttile(tl)];  hold(ax(1), 'on');  hold(ax(2), 'on');
     for i = find(A.has_G)

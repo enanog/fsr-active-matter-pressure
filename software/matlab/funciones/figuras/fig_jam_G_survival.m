@@ -7,7 +7,7 @@ function fig_jam_G_survival(T, A, s, style)
 %                                 sample of the state (starts at the fraction with contact)
     s = with_defaults(s, struct('normalize', false, 'contact_only', true), 'fig_jam_G_survival');
     if ~isfield(A, 'state'), error('Run the section "Jam / free classification" before this figure.'); end
-    figure('Name', 'P(G) free vs jam', 'Position', [2 2 17 8]);
+    new_figure('P(G) free vs jam', [17 8]);
     tl = tiledlayout(1, 2, 'TileSpacing', 'compact');
     ax = [nexttile(tl), nexttile(tl)];  hold(ax(1), 'on');  hold(ax(2), 'on');
     for i = find(A.has_G)

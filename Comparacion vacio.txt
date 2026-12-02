@@ -1,0 +1,14 @@
+1 - Inicio de Experimento
+2 - Agrego Robots Dormidos
+3 - Termino de Agregar Robots
+4 - Omitir (Se cayeron Robots)
+5 - Corriendo Robots
+6 - Pauso Robots
+7 - Omitir (Corro Robots - Saco Dos por funcionamiento)
+8 - Corro Robots
+9 - Pauso Robots
+10 - Corro Robots (Prendi Robots antes de dar al LED aprox 10 segundos antes)
+11 - Pauso Robots
+12 - Sacando Robots
+13 - Vacio
+14 - Final

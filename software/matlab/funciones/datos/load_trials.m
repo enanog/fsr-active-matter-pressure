@@ -1,20 +1,26 @@
-function E = load_trials(filters, duration_s, read_robots)
+function E = load_trials(filters, duration_s, read_robots, t_start_s)
 % LOAD_TRIALS  Reads the trials whose code contains any of the texts in FILTERS ({} = choose from a list), only
-% DURATION_S seconds from the end of the last LED pulse (Inf = everything): the video already starts there (t_video = 0)
-% and only the sensor samples with t_sensor in [offset, offset + DURATION_S] are kept. READ_ROBOTS (default true):
-% false = VP_<code>_robots.csv is not read when VP_<code>_conjunto.csv exists (much faster; x, y, omega stay empty).
+% DURATION_S seconds from T_START_S seconds after the end of the last LED pulse (Inf = everything). T_START_S (default
+% 0) = robot activation, the same for every trial: it becomes t = 0 of the video and of the sensor, and everything before
+% it is dropped. The video already starts at the end of the LED, so the frames with t_video in [T_START_S, T_START_S +
+% DURATION_S] are kept and shifted by -T_START_S; the sensor keeps t_sensor in [offset, offset + DURATION_S] with
+% offset = end of the LED + T_START_S. READ_ROBOTS (default true): false = VP_<code>_robots.csv is not read when
+% VP_<code>_conjunto.csv exists (much faster; x, y, omega stay empty).
 % Trials come sorted by mode (AH, HO, AL, other) and by date inside each mode. One element of E per trial (field
 % names in Spanish, as before):
 %   codigo, modo ('AH' | 'HO' | 'AL' | 'otro'), modo_nombre, etiqueta ('30/10 11:00 · AH'), raiz (repository)
-%   t, V        video time of every frame [real s] and mean speed of the robots in that frame [mm/s]
+%   t_inicio    T_START_S [s after the end of the LED] (t = 0 of t and of ts - desfase)
+%   t, V        video time of every frame [real s after t_inicio] and mean speed of the robots in that frame [mm/s]
 %   nf          number of frames;  N = robots in every frame;  v2, w2 = mean of v^2 [mm^2/s^2] and w^2 [rad^2/s^2]
 %   conjunto    table with one row per frame from VP_<code>_conjunto.csv (n_pared = robots in the wall layer, ...)
 %   omega       w of every observed robot in every frame [°/s] (> 0 counterclockwise; no interpolated values)
 %   x, y        position of every robot in every frame [mm], origin at the centre of the arena
 %   fila_rob    frame (row of t) of every position of x, y (0 if that frame is not in t)
-%   ts, G       sensor: time grid [s of the sensor] and G [uS], NaN outside the analysed spans ([] without log)
+%   ts, adc, G  sensor: time grid [s of the sensor], ADC [counts] interpolated on it and G = adc * K [uS], NaN
+%               outside the analysed spans ([] without log)
+%   adc_cuadro, G_cuadro   ADC [counts] and G [uS] at the sensor sample nearest to every video frame
 %   G_cuadro    G at the instant of every frame [uS] (t_sensor = desfase + t_video)
-%   paso, desfase, K   grid step [s], video-sensor offset [s], factor [uS/count]
+%   paso, desfase, K   grid step [s], video-sensor offset [s] (end of the LED + t_inicio), factor [uS/count]
 %   R_lista, R_firmware   R_FEEDBACK [ohm] of calibracion.csv (the only one used for G) and the firmware's
 % Video time base: the time-lapse records exactly 2.997 frames per real second (30000/1001/10); VidFetch exported t, v
 % and omega with the value set in its window (3.0 for these files, read from VP_..._info.json), so t is multiplied and
@@ -22,6 +28,10 @@ function E = load_trials(filters, duration_s, read_robots)
 % of calibracion.csv, crop / exclusions / sync offset from datos/presion/config/<code>.json.
     if nargin < 2, duration_s = Inf; end
     if nargin < 3, read_robots = true; end
+    if nargin < 4 || isempty(t_start_s), t_start_s = 0; end
+    if ~isnumeric(t_start_s) || ~isscalar(t_start_s) || ~isfinite(t_start_s) || t_start_s < 0
+        error('t_start_s must be a finite number >= 0 [s after the end of the LED].');
+    end
     root = project_root();
     folder = fullfile(root, 'datos', 'video', 'trayectorias');
     f = [dir(fullfile(folder, 'VP_*_robots.csv'))
@@ -41,14 +51,14 @@ function E = load_trials(filters, duration_s, read_robots)
     codes = codes(o);
     for i = 1:numel(codes)
         fprintf('Leyendo %s\n', codes{i});
-        E(i) = read_trial(root, codes{i}, duration_s, read_robots); %#ok<AGROW>
+        E(i) = read_trial(root, codes{i}, duration_s, read_robots, t_start_s); %#ok<AGROW>
     end
     labels = trial_labels(codes);
     [E.etiqueta] = labels{:};
 end
 
 %% ---------------------------------------------- one trial ----------------------------------------------
-function e = read_trial(root, code, duration_s, read_robots)
+function e = read_trial(root, code, duration_s, read_robots, t_start_s)
     % --- trajectories (one file, or parts (1), (2)... of a split video joined with the gap of cortes.json)
     folder = fullfile(root, 'datos', 'video', 'trayectorias');
     parts = dir(fullfile(folder, ['VP_' code '*_robots.csv']));
@@ -76,7 +86,7 @@ function e = read_trial(root, code, duration_s, read_robots)
         for k = 1:numel(ensembles)
             C = append_part(C, read_ensemble(ensembles{k}), root, code, k);
         end
-        C = C(C.t_s >= 0 & C.t_s <= duration_s, :);   % video t = 0 is the end of the LED
+        C = cut_video(C, t_start_s, duration_s);
     end
 
     % Robots (one row per robot and frame): positions and omega of every robot, or the means without _conjunto.csv
@@ -85,7 +95,7 @@ function e = read_trial(root, code, duration_s, read_robots)
         for k = 1:numel(robots)
             R = append_part(R, read_trajectory(robots{k}), root, code, k);
         end
-        R = R(R.t_s >= 0 & R.t_s <= duration_s, :);
+        R = cut_video(R, t_start_s, duration_s);
     end
     if ~has_ensemble
         fprintf('  sin VP_%s_conjunto.csv: medias calculadas desde los robots (generalo con software/herramientas/exportar_conjunto.py)\n', code);
@@ -103,30 +113,37 @@ function e = read_trial(root, code, duration_s, read_robots)
     end
 
     % --- sensor
-    [ts, G, step, offset, K, R_list, R_firmware] = read_sensor(root, code, duration_s);
+    if isempty(C), error('%s: no video frames after t_start = %g s (after the end of the LED).', code, t_start_s); end
+    [ts, adc, G, step, offset, K, R_list, R_firmware] = read_sensor(root, code, duration_s, t_start_s);
     if isempty(ts)
-        fprintf('  video %.1f min desde el fin del LED (sin registro del sensor)\n', max(C.t_s) / 60);
+        fprintf('  video %.1f min desde t = %g s después del fin del LED (sin registro del sensor)\n', max(C.t_s) / 60, t_start_s);
     else
-        fprintf('  video %.1f min y sensor %.1f min desde el fin del LED (t_sensor = %.2f s)\n', ...
-                max(C.t_s) / 60, (ts(end) - offset) / 60, offset);
+        fprintf('  video %.1f min y sensor %.1f min desde t = %g s después del fin del LED (t_sensor = %.2f s)\n', ...
+                max(C.t_s) / 60, (ts(end) - offset) / 60, t_start_s, offset);
     end
-    G_frame = nan(height(C), 1);
+    G_frame = nan(height(C), 1);  adc_frame = nan(height(C), 1);
     if ~isempty(G)
         idx = round((offset + C.t_s - ts(1)) / step) + 1;   % nearest grid sample to every frame
         ok = idx >= 1 & idx <= numel(G);
-        G_frame(ok) = G(idx(ok));
+        G_frame(ok) = G(idx(ok));  adc_frame(ok) = adc(idx(ok));
     end
 
     [mode, mode_name] = trial_mode(code);
     e = struct('codigo', code, 'modo', mode, 'modo_nombre', mode_name, ...
-               'raiz', root, 't', C.t_s, 'V', C.V_media_mm_s, 'nf', height(C), ...
+               'raiz', root, 't_inicio', t_start_s, 't', C.t_s, 'V', C.V_media_mm_s, 'nf', height(C), ...
                'v2', C.v2_media_mm2_s2, 'w2', C.w2_media_rad2_s2, 'N', C.N, 'conjunto', {C}, ...
                'omega', omega, 'x', x, 'y', y, 'fila_rob', pos_frame, ...
-               'ts', ts, 'G', G, 'G_cuadro', G_frame, 'paso', step, 'desfase', offset, 'K', K, ...
+               'ts', ts, 'adc', adc, 'adc_cuadro', adc_frame, 'G', G, 'G_cuadro', G_frame, 'paso', step, 'desfase', offset, 'K', K, ...
                'R_lista', R_list, 'R_firmware', R_firmware);
 end
 
 %% ---------------------------------------------- video ----------------------------------------------
+function T = cut_video(T, t_start_s, duration_s)
+    % Keeps t_video [s after the end of the LED] in [t_start_s, t_start_s + duration_s] and moves t = 0 to t_start_s
+    T = T(T.t_s >= t_start_s & T.t_s <= t_start_s + duration_s, :);
+    T.t_s = T.t_s - t_start_s;
+end
+
 function T = read_trajectory(file)
     % VP_..._robots.csv: one row per robot and frame, in the real time base
     o = detectImportOptions(file);
@@ -198,10 +215,11 @@ function gap = cut_gap(root, code, k)
 end
 
 %% ---------------------------------------------- sensor ----------------------------------------------
-function [tu, G, step, offset, K, R_list, R_firmware] = read_sensor(root, code, duration_s)
-    % G on a uniform grid, only from the end of the LED (offset) to offset + DURATION_S [s]; NaN inside that span where
-    % FSRScope excludes data
-    tu = [];  G = [];  step = NaN;  offset = NaN;  K = NaN;  R_list = NaN;  R_firmware = NaN;
+function [tu, A, G, step, offset, K, R_list, R_firmware] = read_sensor(root, code, duration_s, t_start_s)
+    % ADC [counts] and G = ADC * K [uS] on a uniform grid, only from offset = end of the LED + T_START_S to
+    % offset + DURATION_S [s]; NaN inside that span
+    % where FSRScope excludes data (t_start / t_end / exclusions of the JSON stay in s of the sensor)
+    tu = [];  A = [];  G = [];  step = NaN;  offset = NaN;  K = NaN;  R_list = NaN;  R_firmware = NaN;
     f = fullfile(root, 'datos', 'presion', 'crudos', ['R_' code '.csv']);
     if ~isfile(f), return; end
     [t, adc, is_full, led_end, R_firmware] = read_sensor_log(f, code, root);
@@ -217,13 +235,14 @@ function [tu, G, step, offset, K, R_list, R_firmware] = read_sensor(root, code, 
     offset = led_end;                                  % t_sensor = offset + t_video
     if isfield(J, 'sync') && isfield(J.sync, 'offset_auto') && ~J.sync.offset_auto, offset = J.sync.offset_s; end
     if isnan(offset), offset = 0; end
+    offset = offset + t_start_s;                       % t = 0 at the robot activation
 
-    % --- uniform grid (same samples as FSRScope: it starts at t(1)), kept only from the LED end on
+    % --- uniform grid (same samples as FSRScope: it starts at t(1)), kept only from the activation on
     step = an.step_s;
     tu = (t(1):step:t(end))';
-    G = interp1(t, adc, tu) * K;
+    A = interp1(t, adc, tu);                           % ADC [counts]: everything starts from here
     inside = tu >= offset & tu <= offset + duration_s;
-    tu = tu(inside);  G = G(inside);
+    tu = tu(inside);  A = A(inside);
     % --- analysis mask (crop, excluded spans, saturation if FSRScope says so)
     m = true(size(tu));
     if ~isempty(an.t_start), m = m & tu >= an.t_start; end
@@ -235,5 +254,6 @@ function [tu, G, step, offset, K, R_list, R_firmware] = read_sensor(root, code, 
     if an.exclude_saturated
         m = m & ~(interp1(t, double(adc >= cal.adc_fs - 0.5 | is_full), tu, 'next', 1) > 0);
     end
-    G(~m) = NaN;
+    A(~m) = NaN;
+    G = A * K;                                         % uS, only after the ADC is cropped and masked
 end

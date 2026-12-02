@@ -1,6 +1,7 @@
 # funciones/ — una función por archivo
 
-`jamming_figures.m` (un nivel arriba) es el panel: ajustes, DATA y una sección corta por figura. Todo el cálculo y
+`jamming_figures.m` (un nivel arriba) es el panel: ajustes, DATA y una sección corta por figura. `jamming_figures_adc.m`
+es el mismo panel con todos los cálculos en cuentas del ADC y G = cuentas × K recién al final (`adc_to_G`). Todo el cálculo y
 todos los gráficos están acá. `help <función>` muestra qué hace y sus ajustes con los valores por defecto.
 
 Ajustes: cada función recibe un struct (`s` en las figuras, `general`, `G_opts`, `floor_opts`... en DATA). Lo que no
@@ -29,6 +30,8 @@ un error que lista los válidos.
 | `wall_robots` | robots en la pared por cuadro (tocando o en la capa) |
 | `classify_jams`, `classify_states`, `state_increments` | atasco / libre por cuadro y por muestra del sensor |
 | `jam_times` | duraciones de atascos, episodios lentos y tramos libres |
+| `adc_baseline`, `adc_contact_floor`, `adc_skewness_sweep` | lo mismo que `apply_baseline`, `apply_contact_floor`, `skewness_sweep`, en cuentas del ADC (`T.counts`), para `jamming_figures_adc.m` |
+| `adc_to_G` | último paso de `jamming_figures_adc.m`: G [µS] = cuentas × K (R_FEEDBACK de `calibracion.csv`) |
 
 ## figuras/ — `fig_xxx(T, A, s, style)`
 Cada una en 10–30 líneas, 0–3 ajustes, mismos datos que antes; los números por ensayo van a la consola.

@@ -4,7 +4,7 @@ function [dT_max, s_max] = max_skewness_window(asym, o)
 % [ΔT, D] of the trial, so one or two big events near the start or the end decide the skewness there.
 % s_max = that mean |skewness|. Settings: the ΔG settings of the panel (search, max_search, manual).
     o = with_defaults(o, struct('search', [0.05 12000], 'log', true, 'n', 400, 'step', 0.3, 'max_search', 15, ...
-                                'manual', 2.5), 'max_skewness_window');
+                                'manual', 2.5, 'stride', 'grid', 'min_n', 3), 'max_skewness_window');
     has = any(isfinite(asym.s), 2);
     m = mean(abs(asym.s(has, :)), 1, 'omitnan');
     m(asym.dT < o.search(1) | asym.dT > min(o.search(2), o.max_search)) = NaN;

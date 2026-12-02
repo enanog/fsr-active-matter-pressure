@@ -10,7 +10,7 @@ function fig_V_distribution(T, A, s, style)
     else
         edges = linspace(0, max(V), s.n_bins + 1);  normalization = 'pdf';
     end
-    figure('Name', 'Distribution of V');  ax = gca;  hold on
+    new_figure('Distribution of V');  ax = gca;  hold on
     for i = 1:numel(T), plot_hist(ax, T(i).V, edges, normalization, style, i); end
     xline(A.jam.u(1), ':', 'HandleVisibility', 'off');
     if s.log_x, set(ax, 'XScale', 'log');  ylabel('fraction of time'); else, ylabel('P(V) [s/mm]'); end

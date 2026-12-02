@@ -7,7 +7,7 @@ function fig_t_survival(T, A, s, style)
     s = with_defaults(s, struct('t_type', 'slow_episodes'), 'fig_t_survival');
     if ~isfield(A, 'times'), error('Run the section "Times" before this figure.'); end
     if strcmp(s.t_type, 'between_jams'), values = A.times.Ti; else, values = A.times.Tall; end
-    figure('Name', 'Survival of t');  ax = gca;  hold on
+    new_figure('Survival of t');  ax = gca;  hold on
     for i = 1:numel(T)
         set(plot_ccdf(ax, values{i}, style, i), 'Marker', style.markers{i}, 'MarkerSize', 4);
     end

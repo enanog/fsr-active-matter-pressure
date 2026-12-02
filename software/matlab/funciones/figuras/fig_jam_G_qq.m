@@ -6,7 +6,7 @@ function fig_jam_G_qq(T, A, s, style)
     s = with_defaults(s, struct('normalize', true), 'fig_jam_G_qq');
     if ~isfield(A, 'state'), error('Run the section "Jam / free classification" before this figure.'); end
     pct = [0.5:0.5:99, 99.1:0.1:99.9];  top = 1;
-    figure('Name', 'Q-Q of G jam vs free', 'Position', [2 2 11 10]);  ax = gca;  hold on
+    new_figure('Q-Q of G jam vs free', [11 10]);  ax = gca;  hold on
     for i = find(A.has_G)
         Gb = rmmissing(T(i).G(A.state.samples{i} == 2));  Gc = rmmissing(T(i).G(A.state.samples{i} == 1));
         if numel(Gb) < 2 || numel(Gc) < 2, continue; end
