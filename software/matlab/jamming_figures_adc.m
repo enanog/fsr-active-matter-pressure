@@ -86,7 +86,7 @@ saving.resolution = 300;              % dpi of the images (.png .jpg .tif)
 
 % ---- Contact floor in ADC counts (figures 5-10, 14) ----
 contact_opts = struct();
-contact_opts.floor_counts = 0;        % contact floor [ADC counts above the baseline], the same for every trial
+contact_opts.floor_counts = 0.5;        % contact floor [ADC counts above the baseline], the same for every trial
                                       % (never below 0.005 counts = resolution of the floor: 0 means 0.005)
 contact_opts.below_floor  = 'exclude';  % 'zero' = counts under the floor set to 0; 'exclude' = left as read, out of log axes
 
@@ -94,7 +94,7 @@ contact_opts.below_floor  = 'exclude';  % 'zero' = counts under the floor set to
 dG_opts = struct();
 dG_opts.search     = [0.05 1000];    % ΔT swept in figure 6 [s] (from - to); above the longest trial it is cut there
 dG_opts.log        = false;            % true = n values evenly spaced in log ΔT and log x axis in figure 6
-dG_opts.n          = 12000;             % (log = true) number of ΔT values
+dG_opts.n          = 400;             % (log = true) number of ΔT values
 dG_opts.step       = 0.05;             % (log = false) step of the linear sweep [s]
 dG_opts.max_search = 0.05;              % the ΔT of maximum skewness is searched only up to this [s]: at long ΔT one or two
                                       % events near the start or the end of a trial decide the skewness
@@ -169,38 +169,38 @@ A.jam = jam_threshold(T, jam_opts);                          % smoothed speed an
 % ---- results to G [uS] = counts x K (R_FEEDBACK of calibracion.csv) ----
 [T, A] = adc_to_G(T, A);                                     % T.G, T.G_frame, A.G_floor [uS], A.has_G, A.G_max
 
-% %% 1. Distribution of V
-% s = struct();
-% s.n_bins = 60;                      % number of bins
-% s.log_x  = true;                    % true = log bins, y = fraction of the time (jam peak ~0.1 and free peak ~1 mm/s)
-% fig_V_distribution(T, A, s, style);
-% 
-% %% 2. 1 - F(V): tail of the distribution of V
-% s = struct();
-% s.normalize = false;                % true = V / <V> of each trial (shape only); false = V [mm/s]
-% fig_V_ccdf(T, A, s, style);
-% 
-% %% 3. Distribution of the kinetic energy per frame (translation, rotation, total)
-% s = struct();
-% s.n_bins      = 60;                 % log bins between the 0.1 and 99.9 percentiles of all the values
-% s.diameter_mm = 33;                 % robot body diameter [mm]
-% s.k_inertia   = 0.5;                % I / m = k R^2 (0.5 = uniform disc)
-% fig_energy_distribution(T, A, s, style);
-% 
-% %% 4. Occupancy of the arena (robots/cm², time average)
-% if any(arrayfun(@(e) isempty(e.x), T))   % positions not read in DATA: read them once and keep them
-%     if ~exist('E_pos', 'var') || ~exist('E_pos_request', 'var') || ~isequal(E_pos_request, request)
-%         E_pos = load_trials(trial_codes, general.duration_min * 60, true, general.t_start_s);  E_pos_request = request;
-%     end
-%     T = add_positions(T, E_pos);
-% end
-% s = struct();
-% s.cell_mm    = 2.5;                 % cell size [mm]
-% s.arena_d_mm = 185;                 % inner diameter of the arena [mm]
-% fig_occupancy(T, A, s, style);
-% 
-% %% 5. Survival function of G: P(G ≥ g), only g above the contact floor
-% fig_G_survival(T, A, struct(), style);
+%% 1. Distribution of V
+s = struct();
+s.n_bins = 60;                      % number of bins
+s.log_x  = true;                    % true = log bins, y = fraction of the time (jam peak ~0.1 and free peak ~1 mm/s)
+fig_V_distribution(T, A, s, style);
+
+%% 2. 1 - F(V): tail of the distribution of V
+s = struct();
+s.normalize = false;                % true = V / <V> of each trial (shape only); false = V [mm/s]
+fig_V_ccdf(T, A, s, style);
+
+%% 3. Distribution of the kinetic energy per frame (translation, rotation, total)
+s = struct();
+s.n_bins      = 60;                 % log bins between the 0.1 and 99.9 percentiles of all the values
+s.diameter_mm = 33;                 % robot body diameter [mm]
+s.k_inertia   = 0.5;                % I / m = k R^2 (0.5 = uniform disc)
+fig_energy_distribution(T, A, s, style);
+
+%% 4. Occupancy of the arena (robots/cm², time average)
+if any(arrayfun(@(e) isempty(e.x), T))   % positions not read in DATA: read them once and keep them
+    if ~exist('E_pos', 'var') || ~exist('E_pos_request', 'var') || ~isequal(E_pos_request, request)
+        E_pos = load_trials(trial_codes, general.duration_min * 60, true, general.t_start_s);  E_pos_request = request;
+    end
+    T = add_positions(T, E_pos);
+end
+s = struct();
+s.cell_mm    = 2.5;                 % cell size [mm]
+s.arena_d_mm = 185;                 % inner diameter of the arena [mm]
+fig_occupancy(T, A, s, style);
+
+%% 5. Survival function of G: P(G ≥ g), only g above the contact floor
+fig_G_survival(T, A, struct(), style);
 
 %% 6. Skewness of ΔG = G(t + ΔT) - G(t) vs ΔT (dG_opts.stride)
 fig_skewness_dG(T, A, struct(), style);
@@ -210,73 +210,73 @@ s = struct();
 s.n_bins = 60;                      % bins over ±(99.9th percentile of |ΔG| of every trial)
 fig_dG_histogram(T, A, s, style);
 
-% %% 8. 2D histogram of V vs G, frames with contact (one panel per trial, same colour scale)
-% s = struct();
-% s.cells = [25 20];                  % cells [G V]: fewer cells = more frames per cell = less Poisson noise
-% fig_hist2d_V_G(T, A, s, style);
-% 
-% %% ======================================= JAMS VS FREE FLOW =======================================
-% %% Jam / free classification (run before figures 9, 10 and 15)
-% A.state = classify_jams(T, A.jam);  % every frame and sensor sample: jam (Vs < u) / free (Vs > u)
-% 
-% %% 9. P(G ≥ g) in free flow and in jams
-% s = struct();
-% s.normalize = false;                % true = g = G / <G> of each trial (dimensionless, as Colantuono et al. fig. 3)
-% fig_jam_G_survival(T, A, s, style);
-% 
-% %% 10. Quantiles of G in jams vs free flow (Q-Q)
-% s = struct();
-% s.normalize = true;                 % true = g = G / <G> of each trial (same factor on both axes)
-% fig_jam_G_qq(T, A, s, style);
-% 
-% %% =================================== JAM AND FREE-FLOW TIMES ===================================
-% %% Times (run before figures 11 and 12)
-% s = struct();
-% s.tau_th        = 0;                % [s] a jam shorter than this is not a jam (the paper's τ_th)
-% s.free_min_s    = 0;                % [s] free stretches shorter than this between two jams are joined to the jam
-% s.include_edges = false;            % false = stretches cut by the start / end of the record or a video gap left out
-% A.times = jam_times(T, A.jam, s);
-% 
-% %% 11. Survival function of t: P(t ≥ τ), log-log (as Colantuono et al. fig. 1c)
-% s = struct();
-% s.t_type = 'slow_episodes';         % 'slow_episodes' = duration of every slow episode; 'between_jams' = start to start
-% fig_t_survival(T, A, s, style);
-% 
-% %% 12. Survival function of the burst duration: P(T_b ≥ τ)
-% fig_burst_survival(T, A, struct(), style);
-% 
-% %% ==================================== ONE VALUE PER TRIAL ====================================
-% %% 13. Per trial: <E_rot> / <E_tr> and mean number of robots at the wall
-% s = struct();
-% s.diameter_mm = 33;                 % robot body diameter [mm] (as in figure 3)
-% s.k_inertia   = 0.5;                % I / m = k R^2 (0.5 = uniform disc)
-% fig_energy_wall_per_trial(T, A, s, style);
-% 
-% %% 14. G vs number of robots at the wall, frame by frame
-% s = struct();
-% s.min_frames = 50;                  % numbers of robots at the wall seen in fewer frames are not drawn
-% s.floor_counts = 0.5;               % contact floor of the bottom panel [ADC counts above the baseline] (own, not contact_opts)
-% fig_G_vs_wall(T, A, s, style);
-% 
-% %% 15. Occupancy of the arena: total, in free flow and in jams (needs "Jam / free classification" and section 4)
-% s = struct();
-% s.cell_mm    = 5;                   % cell size [mm]: larger than figure 4 because the jam maps have few frames
-% s.arena_d_mm = 185;                 % inner diameter of the arena [mm]
-% fig_occupancy_states(T, A, s, style);
-% 
-% %% 16. Mean speed vs time: V(t)
-% s = struct();
-% s.smooth_s = 30;                    % moving average [s] (0 = raw, one point per frame: very noisy)
-% fig_V_time(T, A, s, style);
-% 
-% %% 17. No-contact floor of G: along each trial (left) and between trials (right)
-% s = struct();
-% s.log_y = true;                       % log y: between trials the floor goes from ~0.005 to ~1.3 counts
-% fig_G_floor(T, A, s, style);
-% 
-% %% 18. Drift of the no-contact floor of G: one panel per trial (window = floor_opts.window_s)
-% s = struct();
-% s.units  = 'counts';                  % 'counts' = ADC counts (compares trials with different K); 'uS' = x K of each trial
-% s.log_y  = false;                     % true = log y
-% s.same_y = false;                     % true = same y range in every panel (floors go from ~0.005 to ~1.8 counts)
-% fig_G_drift(T, A, s, style);
+%% 8. 2D histogram of V vs G, frames with contact (one panel per trial, same colour scale)
+s = struct();
+s.cells = [25 20];                  % cells [G V]: fewer cells = more frames per cell = less Poisson noise
+fig_hist2d_V_G(T, A, s, style);
+
+%% ======================================= JAMS VS FREE FLOW =======================================
+%% Jam / free classification (run before figures 9, 10 and 15)
+A.state = classify_jams(T, A.jam);  % every frame and sensor sample: jam (Vs < u) / free (Vs > u)
+
+%% 9. P(G ≥ g) in free flow and in jams
+s = struct();
+s.normalize = false;                % true = g = G / <G> of each trial (dimensionless, as Colantuono et al. fig. 3)
+fig_jam_G_survival(T, A, s, style);
+
+%% 10. Quantiles of G in jams vs free flow (Q-Q)
+s = struct();
+s.normalize = true;                 % true = g = G / <G> of each trial (same factor on both axes)
+fig_jam_G_qq(T, A, s, style);
+
+%% =================================== JAM AND FREE-FLOW TIMES ===================================
+%% Times (run before figures 11 and 12)
+s = struct();
+s.tau_th        = 0;                % [s] a jam shorter than this is not a jam (the paper's τ_th)
+s.free_min_s    = 0;                % [s] free stretches shorter than this between two jams are joined to the jam
+s.include_edges = false;            % false = stretches cut by the start / end of the record or a video gap left out
+A.times = jam_times(T, A.jam, s);
+
+%% 11. Survival function of t: P(t ≥ τ), log-log (as Colantuono et al. fig. 1c)
+s = struct();
+s.t_type = 'slow_episodes';         % 'slow_episodes' = duration of every slow episode; 'between_jams' = start to start
+fig_t_survival(T, A, s, style);
+
+%% 12. Survival function of the burst duration: P(T_b ≥ τ)
+fig_burst_survival(T, A, struct(), style);
+
+%% ==================================== ONE VALUE PER TRIAL ====================================
+%% 13. Per trial: <E_rot> / <E_tr> and mean number of robots at the wall
+s = struct();
+s.diameter_mm = 33;                 % robot body diameter [mm] (as in figure 3)
+s.k_inertia   = 0.5;                % I / m = k R^2 (0.5 = uniform disc)
+fig_energy_wall_per_trial(T, A, s, style);
+
+%% 14. G vs number of robots at the wall, frame by frame
+s = struct();
+s.min_frames = 50;                  % numbers of robots at the wall seen in fewer frames are not drawn
+s.floor_counts = 0.5;               % contact floor of the bottom panel [ADC counts above the baseline] (own, not contact_opts)
+fig_G_vs_wall(T, A, s, style);
+
+%% 15. Occupancy of the arena: total, in free flow and in jams (needs "Jam / free classification" and section 4)
+s = struct();
+s.cell_mm    = 5;                   % cell size [mm]: larger than figure 4 because the jam maps have few frames
+s.arena_d_mm = 185;                 % inner diameter of the arena [mm]
+fig_occupancy_states(T, A, s, style);
+
+%% 16. Mean speed vs time: V(t)
+s = struct();
+s.smooth_s = 30;                    % moving average [s] (0 = raw, one point per frame: very noisy)
+fig_V_time(T, A, s, style);
+
+%% 17. No-contact floor of G: along each trial (left) and between trials (right)
+s = struct();
+s.log_y = true;                       % log y: between trials the floor goes from ~0.005 to ~1.3 counts
+fig_G_floor(T, A, s, style);
+
+%% 18. Drift of the no-contact floor of G: one panel per trial (window = floor_opts.window_s)
+s = struct();
+s.units  = 'counts';                  % 'counts' = ADC counts (compares trials with different K); 'uS' = x K of each trial
+s.log_y  = false;                     % true = log y
+s.same_y = false;                     % true = same y range in every panel (floors go from ~0.005 to ~1.8 counts)
+fig_G_drift(T, A, s, style);

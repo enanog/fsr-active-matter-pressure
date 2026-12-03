@@ -15,6 +15,7 @@ un error que lista los válidos.
 | `make_trials` | struct `T` con nombres en inglés, etiquetas, capa de la pared por cuadro |
 | `add_positions` | agrega las posiciones por robot si DATA no las leyó |
 | `read_sensor_log` | filas válidas de un `R_<código>.csv`, fin del LED, R del firmware |
+| `read_control_log` | igual pero con todos los pulsos de LED y CLIP0/N (corridas de control sin video) |
 | `sensor_config` | calibración y recortes de `datos/presion/config/<código>.json` |
 | `r_feedback_list`, `r_feedback_table` | R_FEEDBACK de `calibracion.csv` (y comparación con el firmware) |
 | `trial_mode`, `trial_labels`, `project_root` | modo del código, nombres legibles, carpeta del repo |
@@ -32,6 +33,8 @@ un error que lista los válidos.
 | `jam_times` | duraciones de atascos, episodios lentos y tramos libres |
 | `adc_baseline`, `adc_contact_floor`, `adc_skewness_sweep` | lo mismo que `apply_baseline`, `apply_contact_floor`, `skewness_sweep`, en cuentas del ADC (`T.counts`), para `jamming_figures_adc.m` |
 | `adc_to_G` | último paso de `jamming_figures_adc.m`: G [µS] = cuentas × K (R_FEEDBACK de `calibracion.csv`) |
+| `control_trials`, `control_compare` | las etapas del control como «ensayos» para correr las figuras de presión sin cambios (`control_etapas.m`) y tabla comparativa |
+| `control_stages`, `stage_floor`, `pulse_steps`, `floor_scan`, `control_diagnosis` | corrida de control solo con sensor (`control_vacio.m`): etapas entre los 14 pulsos de LED (`stage_opts.omit` elige las que se omiten), piso por etapa, cambio del piso en cada pulso, detector de escalones y diagnóstico en consola |
 
 ## figuras/ — `fig_xxx(T, A, s, style)`
 Cada una en 10–30 líneas, 0–3 ajustes, mismos datos que antes; los números por ensayo van a la consola.

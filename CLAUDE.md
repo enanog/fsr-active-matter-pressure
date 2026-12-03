@@ -16,6 +16,74 @@ retomar el contexto en conversaciones futuras (chat, Claude Code, etc.).
   se llamaba, incorrectamente, `deltaT`; se corrigió porque lo que se resta
   son valores de `G`, no de tiempo).
 
+## 2026-12-02 — Control: etapas a omitir seleccionables (`stage_opts.omit`)
+
+- **Pedido:** elegir qué etapas omitir (2: se agregan robots a mano; 4: se encienden y se caen algunos; 7: se sacan y ponen
+  robots con el programa corriendo; 12: se sacan a mano). Etapa k = entre el pulso k y el k+1.
+- **`stage_opts.omit = [2 4 7 12]`** en `control_vacio.m` y `control_etapas.m` (`[]` = ninguna). `control_stages` (default
+  `[4 7]`) deja `S(k).kind0` (tipo del protocolo), `S(k).kind = 'omit'` y `S(k).omit`. Las etapas 4 y 7 pasan a ser
+  `running` por defecto (antes `omit` fijo). Las omitidas se dibujan (amarillo) pero salen de tablas por grupo, diagnóstico
+  y `control_trials` (`trial_opts.omit = true` las incluye).
+- Con [2 4 7 12]: empty = 1a/1b/13, static = 3, 6, 9, 11, running = 5, 8, 10, handling vacío (se saltea).
+- **No probado en MATLAB.**
+
+## 2026-12-02 — Control solo con sensor: figuras de presión por etapa (`software/matlab/control_etapas.m`)
+
+- **Pedido:** usar los gráficos de presión de `jamming_figures_adc.m` recortando entre etapas y comparar.
+- **Cómo:** cada etapa es un «ensayo» de `calculos/control_trials` (remuestreo a 0,05 s, G = cuentas × K) y las figuras corren
+  **sin cambios**: `fig_G_survival` (agregado `s.log_x`), `fig_skewness_dG`, `fig_dG_histogram`. A = una por etapa (4 y 7
+  omitidas; la 1 se parte en 1a / 1b en t = 785 s con 30 s de margen por el escalón del piso); B = por grupo (vacío /
+  estáticos = dormidos + pausados / corriendo / manipulación = agrego + saco; etapas una tras otra con 150 s de NaN para
+  que ningún ΔG cruce dos etapas). Nuevos: `calculos/control_trials`, `control_compare` (tabla en consola + CSV
+  `Experimento vacio/figuras/control_compare__{segments,groups}.csv`), `util/control_trial_style`.
+- **Referencia (Python, mismas definiciones; G en µS, K = 0,428):**
+  - Estáticas sin contacto (3, 6, 9, 11): p50 0,0063 / 0,0090 / 0,0082 / 0,0089, p99 ≤ 0,019, σ(ΔG, 2,5 s) 0,0045, asimetría ≈ 0.
+  - Vacío: 1a 0,0178 (antes del escalón) → 1b 0,0080 → 13 final 0,0062; σ(ΔG) 0,004–0,0075.
+  - Corriendo (5, 8, 10): 25–32 % con contacto, p99 7–12, máx. 45–105 µS, σ(ΔG, 2,5 s) 2,5–3,3 (≈ 600× el piso),
+    asimetría de signo mezclado (−1,22 / 0,00 / −1,35 a 2,5 s; +0,72 / −2,62 / −1,57 a 0,15 s).
+  - Agrego robots (2): 2,5 % de contacto, máx. 115 µS, σ(ΔG) 5,4 (la mano en el sensor) ⇒ va a «manipulación».
+  - Piso de las pausadas tras correr (6, 9, 11) 0,008–0,009 vs dormidos (3) 0,0063 y vacío final (13) 0,0062:
+    +0,002–0,003 µS (≈ +0,005–0,007 cuentas) que vuelve al sacar los robots.
+  - Grupos: ΔT de máxima asimetría 9,15 s; σ(ΔG, 2,5 s) vacío 0,0060, estáticos 0,0046, corriendo 2,97, manipulación 3,41.
+- Verificado: espejo en Python; balance de bloques. **No probado en MATLAB.**
+
+## 2026-12-02 — Control solo con sensor (sin video): `Experimento vacio/` + `software/matlab/control_vacio.m`
+
+- **Pedido:** piso sin contacto del ADC antes/después de cada etapa de un protocolo de 14 pulsos de LED (vacío → agrego
+  robots dormidos → corro/pauso ×3 → saco → vacío), para ver si el piso salta con el botón, con los robots o con el tiempo.
+- **Datos:** `Experimento vacio/teleplot_2026-12-1_16-17.csv` (135 549 filas, 6 777 s, paso 0,05 s; la columna dice
+  `timestamp(ms)` pero está en s: `read_sensor_log` ya lo resuelve por la mediana de dt). 14 pulsos de 5 s (101 filas) = las
+  14 marcas SYNC (1 fila antes). Pulsos [s]: 10,3 / 931,1 / 1053,7 / 1238,8 / 1324,5 / 2300,6 / 2703,1 / 2875,2 / 3961,7 /
+  4500,1 / 5464,2 / 5990,1 / 6162,0 / 6765,9. R_FEEDBACK 10 kΩ ⇒ K = 0,428 µS/cuenta (no hay fila en `calibracion.csv`:
+  `control.r_feedback` en el panel). `Comparacion vacio.txt` = protocolo.
+- **Código (todo en cuentas del ADC, sin línea de base):** panel `control_vacio.m`; `datos/read_control_log` (todos los pulsos +
+  CLIP0/N), `calculos/` `control_stages` (etapa k = fin del pulso k + 15 s → inicio del k+1 − 3 s; etapa 9 −15 s más porque
+  los robots se prendieron ~10 s antes del pulso 10; 4 y 7 = omitir), `stage_floor` (moda 0,01 bajo 5 cuentas = criterio de
+  `G_floor_windows`, mediana/p10/p90 de lo < 0,5, sd de medianas de bloques de 10 s, % contacto, CLIP0), `pulse_steps`
+  (60 s antes/después, z con error estándar de los bloques; paso = |d| ≥ 0,005 y |z| ≥ 3 y < 5 % de contacto en ambos
+  lados), `floor_scan` (detector de escalones sin mirar los pulsos), `control_diagnosis` (texto en consola);
+  `figuras/` `fig_control_series`, `_stages`, `_pulses`, `_steps`; `util/` pct, floor_mode, block_medians, control_colors,
+  save_control_figure. Salida: `Experimento vacio/figuras/*.png` + `control_stages.csv`, `control_pulses.csv`.
+- **Resultado (cálculo de referencia en Python con las mismas definiciones):**
+  - Piso en cuentas: 0,015–0,04 en todo el registro (p90 ≤ 0,06; 97–99 % de las conversiones recortadas en 0) ⇒ ~50× menos
+    que el ~1 cuenta del 30/10, 16/11 y 17/11. El cuantum del promedio de fila es 1/482 = 0,002 cuentas.
+  - **Botón del LED:** ningún escalón. Pulsos limpios (2, 3, 10, 12, 13): |d| ≤ 0,004 (el mayor, pulso 12: −0,0041, z = −4,3,
+    ~2 cuantos; pulso 2: −0,0001; pulso 10: 0,0000). Durante el pulso el piso no sube (d_led −0,004…0).
+  - **Único escalón claro: t ≈ 780–790 s, −0,027 cuentas (0,045 → 0,019), sin contacto, 141 s antes del pulso 2**: no es el
+    botón. Antes de él el piso sube lento (0,037 → 0,0455 en 12 min, +0,03 cuentas/h); después queda plano (−0,002/h hasta el final).
+  - Vacío final 0,0145 vs inicial 0,0373–0,0455 (antes del escalón) / 0,019 (después).
+  - **Robots dormidos** (etapas 2, 3): 0 % de contacto, piso 0,0187 / 0,0148 (no cargan el sensor). **Corriendo** (5, 8, 10):
+    25–32 % de las muestras ≥ 0,5 cuentas, piso (mediana < 0,5) 0,0233 / 0,0207 / 0,0207 vs pausados 0,0211 / 0,0191 / 0,0207:
+    diferencia ≲ 0,002 (< 0,005), p10 y moda idénticos ⇒ el piso entre contactos no depende de que corran.
+  - Posible efecto pequeño de los robots: p10 sube de 0,006 (etapa 3) a 0,0136 (etapa 4, tras el pulso 4 «se cayeron
+    robots», +0,0109 en mediana, con contacto desde ahí) y vuelve a 0,0062 en el vacío final. ≈ 3–5 cuantos (0,003 µS).
+- **Conclusión:** en este montaje el botón no desplaza el piso; el piso es ~0,02 cuentas, no ~1. La hipótesis «el botón mueve
+  el piso» (30/10, 16/11, 17/11) **no se reproduce**; no se descartó que en esos ensayos se moviera el cable/anillo/cola del FSR.
+- Verificado: espejo en Python de las 5 funciones de cálculo (mismos números que las tablas esperadas); balance de bloques y
+  paréntesis de los .m. **No probado en MATLAB** (sin MATLAB/Octave en el entorno).
+- Pendientes: qué se hizo en t ≈ 780 s (escalón sin pulso); repetir el control con el montaje de los ensayos con robots
+  (mismo cable, anillo y botón) para ver si aparece el ~1 cuenta; probar `control_vacio.m` en MATLAB.
+
 ## 2026-12-01 — `jamming_figures_adc.m`: panel con todos los cálculos en cuentas del ADC
 
 - **Pedido:** otro archivo con todo calculado sobre el ADC (lo que el firmware manda bien) y G recién al final con
